@@ -166,6 +166,8 @@ details.more>summary{color:var(--sub)}
 .dchip.newm{border-color:var(--line)}
 .code{background:var(--fill);color:var(--ink)}
 .bar{background:var(--fill)}
+.fixed .fx{display:flex;gap:12px;padding:8px 0;border-top:1px solid var(--line)}.fixed .k+.fx{border-top:0}
+.fxt{flex:none;width:3.3em;font-size:17px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.fxn{font-weight:600;font-size:15px}.fx.warn .fxt,.fx.warn .sub{color:var(--red)}
 label.ck .nm{font-size:15px;font-weight:500;line-height:1.4}label.ck input{width:22px;height:22px;border-radius:6px}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
@@ -339,6 +341,43 @@ function stayCard(s, cls = '') {
     + (s.link ? `<a class="map" href="${esc(s.link)}" target="_blank" rel="noopener">예약 페이지</a>` : ''))}</div>`;
 }
 
+
+// ---------- 이날 정해진 시간(12/8) — 체크인·아웃, 출발·도착, 픽업·투어처럼 시각이 박힌 것만. 밥·카페는 안 넣음 ----------
+const HM = /(\d{1,2}):(\d{2})/, hm = x => { const m = HM.exec(x || ''); return m ? m[1].padStart(2, '0') + ':' + m[2] : ''; };
+const NOFIX = /식사|빵|휴식/, SOFT = /커피|카페|산책/, FIXKW = /픽업|출발|도착|투어|예약|체크|버스|기차|열차|배|쇼|입장|미팅|만남/;  // 커피·산책 줄은 픽업·투어처럼 정해진 것만
+function fixedTimes(date) {
+  const it = [], add = (t, tx, sub, o = {}) => it.push(Object.assign({t, tx, sub}, o));
+  for (const m of D.moves) {
+    const tm = TM.exec(m.time || ''), em = (m.mode || '').split(' ')[0], code = (m.codes || []).join(' · ');
+    if (m.date === date) {
+      if (tm) add(tm[1], `${em} ${m.from_} 출발 → ${m.to}`, [m.op, code].filter(Boolean).join(' · '), {kind: 'mv'});
+      else if (!D.detail.some(x => x.date === date && HM.test(x.what || ''))) add('', `${em} ${m.from_} → ${m.to}`, '출발 시각 아직 없음', {warn: 1, kind: 'mv'});   // 상세에 시각이 있으면 그걸로 대신
+    }
+    if (tm && (m.adate || m.date) === date) add(tm[3], `${m.to} 도착`, m.adate && m.adate !== m.date ? md(m.date) + ' 출발 · ' + (m.op || '') : '', {kind: 'mv'});
+  }
+  const dtl = D.detail.filter(x => x.date === date && !NOFIX.test(x.kind));
+  const segs = dtl.flatMap(x => (x.what || '').split('→').map(g => g.trim()).filter(g => HM.test(g) && (!SOFT.test(x.kind) || FIXKW.test(g))).map((g, k) => ({t: hm(g), tx: g.replace(/^\s*\d{1,2}:\d{2}\s*/, '') || g, sub: k ? '' : x.addr || ''})));   // 줄의 첫 시각엔 장소를 같이
+  for (const st of D.stays) {
+    if (st.cout === date) { const d = segs.find(g => /체크아웃/.test(g.tx)), ct = hm((/체크아웃\s*(\d{1,2}:\d{2})/.exec(st.note || '') || [])[1]),
+        dep = it.filter(x => x.kind === 'mv' && !x.tx.endsWith(' 도착') && x.t).map(x => x.t).sort()[0];
+      if (!d) { if (ct && !dep) add(ct, '체크아웃 마감', st.name || st.city);   // 떠나는 날이면 출발 앞에 「~까지」로
+        else add('', '체크아웃', [st.name || st.city, ct && ct + '까지'].filter(Boolean).join(' · '), {first: 1}); } }
+    if (st.cin === date) { const d = segs.find(g => /체크인/.test(g.tx)), t = hm(st.checkin), arr = it.filter(x => x.tx.endsWith(' 도착')).map(x => x.t).sort().pop();
+      if (!d) { if (t && !(arr && arr > t)) add(t, '체크인 가능', st.name || '숙소 미정');   // 도착이 체크인 시각보다 늦으면 도착 뒤로
+        else add('', '체크인', [st.name || '숙소 미정', t && t + '부터 가능'].filter(Boolean).join(' · '), {last: 1}); } }
+  }
+  for (const g of segs) if (!it.some(x => x.t && x.t === g.t)) add(g.t, g.tx, g.sub);
+  const t0 = it.filter(x => x.t).map(x => x.t).sort()[0] || '00:00';
+  const key = x => x.first ? t0 + '0' : x.last ? 'z' : (x.t || 'y') + '1';   // 시간 모르는 체크아웃은 그날 첫 일정 바로 앞, 체크인은 맨 아래
+  return it.sort((a, b) => key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0);
+}
+function fixedCard(date, title) {
+  const it = fixedTimes(date);
+  if (!it.length) return '';
+  return `<div class="card fixed"><div class="k">⏰ ${esc(title)}</div>${it.map(x => `<div class="fx${x.warn ? ' warn' : ''}"><b class="fxt">${x.t || '—'}</b>
+    <div><div class="fxn">${esc(x.tx)}</div>${x.sub ? `<div class="sub">${esc(x.sub)}</div>` : ''}</div></div>`).join('')}</div>`;
+}
+
 // 이동·국경 날 챙길 것 (정본 비고에서 뽑은 것, 체크는 짐 체크와 같이 저장)
 function todoCard(date, title) {
   const x = D.days.find(y => y.date === date);
@@ -357,6 +396,7 @@ function vToday() {
   const st = D.stays.find(s => s.cin <= t && t < s.cout) || (before ? D.stays[0] : D.stays.find(s => s.cin > t));
   const todo = D.checks.filter(c => /🟡/.test(c.state) && /^\d{4}-/.test(c.date) && c.date >= t).sort((a, b) => a.date < b.date ? -1 : 1).slice(0, 3);
   return `<div class="k">${md(t)}${viewDate ? ' · 미리보기 중' : ''}</div><h1>${esc(head)}</h1>${bkNag()}
+  ${day ? fixedCard(day.date, (before ? '출국일 ' + md(day.date) : '오늘') + ' 정해진 시간') : ''}
   ${day ? `<div class="card tagcard"><div class="k">${before ? '첫날 미리보기 · ' + md(day.date) : '오늘 일정'}</div>
     <div style="font-weight:700;font-size:19px;letter-spacing:-.02em">${esc(day.city)}</div>${plH(day.places)}
     <div style="margin-top:6px">${esc(day.plan)}</div><div class="note">${esc(day.note)}</div>
@@ -394,6 +434,7 @@ function vDays() {
   <div class="daynav"><button data-day="${i > 0 ? D.days[i - 1].date : ''}"${i > 0 ? '' : ' disabled'} aria-label="전날">‹</button>
     <div class="dhead"><div class="k">${md(sel)} · ${i + 1}일째 / ${D.days.length}일</div><h1 style="margin:2px 0;font-size:24px">${esc(x.city)}</h1><div class="sub">${esc(x.country)}</div></div>
     <button data-day="${i < D.days.length - 1 ? D.days[i + 1].date : ''}"${i < D.days.length - 1 ? '' : ' disabled'} aria-label="다음 날">›</button></div>
+  ${fixedCard(sel, '이날 정해진 시간')}
   <div class="card tagcard">${x.plan ? `<div style="font-size:16px;font-weight:600">${esc(x.plan)}</div>` : ''}${plH(x.places)}
     ${noteTxt([x.note]) && x.note.length > 60 ? more(noteTxt([x.note])) : noteTxt([x.note])}
     ${D.detail.some(y => y.date === sel) ? `<div style="margin-top:8px">${detailRows(sel)}</div>` : ''}${memoBox(sel)}</div>
