@@ -4,13 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>세계여행 213일</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: 여행 중 한 손으로 보는 수첩 — 차분하고 빠르게, 꼭 필요한 것만 크게
    IDEA: 수하물 꼬리표 — 꼬리표처럼 뚫린 카드(위 사선 띠는 11/26 사용자 요청으로 뺌)
    PICTURE: 맨 위 「오늘」 카드 자체(큰 날짜·다음 이동 시각·예약번호 꼬리표)
-   COLOUR and TYPE: 흰 바탕·먹색 글, 항공우편 파랑 #2448b5 주색, 빨강 #d93a2b 강조 / IBM Plex Sans KR 4단계
+   COLOUR and TYPE: 12/8 새 옷 — 연회색 바탕+흰 카드(아이폰 설정 앱처럼), 포인트 먹색 #2b2b2e(12/8 선택) · 경고만 빨강 #e5484d / 프리텐다드(없으면 아이폰 기본 글꼴), 본문 15px, 중요한 것만 굵게(맨 아래 덮어쓰기 묶음)
    LAYOUT: 한 줄 기둥(최대 640px), 아래 고정 탭 8개(12/8 「말」 추가), 카드는 날짜순 목록 */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f131c);--ink:light-dark(#16181d,#eef0f4);--sub:light-dark(#40464f,#c6cbd6);
 --line:light-dark(#dcdfe6,#2c3343);--card:light-dark(#f6f7fa,#171c27);--blue:light-dark(#2448b5,#8fa8ff);--red:light-dark(#d93a2b,#ff7b6b);
@@ -125,6 +123,50 @@ ul.rules{margin:8px 0 0;padding-left:20px}ul.rules li{margin:6px 0}ul.rules b{co
 .es-show{padding:24px 18px 60px;text-align:center}.es-huge{font-size:clamp(34px,10vw,60px);font-weight:700;line-height:1.15;margin:20px 0 14px;overflow-wrap:anywhere}
 .es-show .es-pr{font-size:22px}.es-show .es-ko{font-size:20px;margin-bottom:20px}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@font-face{font-family:'Pretendard';src:url('pretendard-1.3.9.woff2') format('woff2');font-weight:45 920;font-display:swap}  /* 프리텐다드 1.3.9(OFL), 쓰는 글자만 남긴 0.5MB */
+/* ===== 12/8 새 옷 (사용자: 글씨가 크고 열심히 읽어야 함, 색·카드 촌스러움, 아이폰 기본 글꼴로) — 위 규칙을 덮어씀 ===== */
+:root{--bg:light-dark(#f2f2f7,#000000);--card:light-dark(#ffffff,#1c1c1e);--ink:light-dark(#1c1c1e,#f2f2f7);--sub:light-dark(#6e6e73,#a1a1a6);
+--dim:light-dark(#8e8e93,#8e8e93);--line:light-dark(#e5e5ea,#38383a);--blue:light-dark(#2b2b2e,#e8e8ea);--red:light-dark(#e5484d,#ff6b6b);
+--tag:light-dark(#e9f0fd,#1d2a40);--fill:light-dark(#eceef2,#2c2c2e)}
+body{font:15px/1.45 'Pretendard',-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
+h1{font-size:26px;letter-spacing:-.025em;line-height:1.15}
+h2{font-size:13px;font-weight:600;color:var(--sub);margin:26px 4px 8px;letter-spacing:0}
+.sub{font-size:13px}.k{font-size:12px;font-weight:600;color:var(--sub)}
+.card{border-radius:16px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.tagcard{border:0;background:var(--card);box-shadow:0 2px 8px rgba(0,0,0,.06),inset 4px 0 0 var(--blue)}.tagcard::before{display:none}
+.big{font-size:26px;letter-spacing:-.02em}
+.note{font-size:14px;color:var(--sub);line-height:1.5}
+.pl{font-size:13px}.row{padding:9px 0}.when{font-size:13px}
+.nm{font-size:17px}.tt{font-size:28px;letter-spacing:-.02em}.tt2{font-size:16px}.route{font-size:16px}.ci{font-size:15px}
+button{font-size:14px;border:0;background:var(--fill);border-radius:12px}
+.pill{font-size:11px;font-weight:600;padding:2px 8px}
+.code{font-size:13px;padding:7px 9px;border:0}
+.golink{font-size:14px;min-height:40px;border-radius:12px}.golink.doc{border:0;background:var(--tag)}
+.mapbtn{border:0;background:var(--fill);font-size:14px;border-radius:12px}
+input[type=search],input[type=date],input[type=text],textarea,input.amt,select,input.rate{background:var(--card);border:1px solid var(--line);border-radius:12px}
+nav{background:light-dark(rgba(249,249,251,.88),rgba(22,22,24,.88));-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--line)}
+nav a{font-size:13px;min-height:46px;color:var(--dim)}nav a[aria-current]{background:none;color:var(--blue);font-weight:700}
+.chips button{background:var(--card);border:1px solid var(--line)}.chips button[aria-pressed=true]{border-color:var(--blue)}
+.dchip{font-size:15px}
+.es-big{font-size:26px}.es-big.num{font-size:34px}.es-pr{font-size:16px}.es-ko{font-size:16px}.es-li-es{font-size:16px}
+.es-card{background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.esbtn{font-size:15px;min-height:50px}.esbtn.ng{border:0}.filebtn{border:0;background:var(--fill);font-size:14px;border-radius:12px}
+.es-show .es-pr{font-size:20px}.es-show .es-ko{font-size:18px}
+.todo{border-left:0}
+/* 12/8 2차 — 왼쪽 괄호 줄 없앰, 색은 포인트(오늘 할 버튼·선택된 것·강세·경고)에만 */
+.tagcard,.es-card{box-shadow:0 1px 3px rgba(0,0,0,.06)}.todo{border-left:0}
+.when{color:var(--sub);font-weight:600}
+a.map{color:var(--ink);font-weight:500}a.map::before,.mapbtn::before{background:var(--dim)!important}
+.golink.doc{color:var(--ink);background:var(--fill)}
+.pill{background:var(--fill);color:var(--sub)}
+details.more>summary{color:var(--sub)}
+.month{color:var(--ink)}
+.tt .arr{color:var(--dim)}.tt small{color:var(--sub)}
+.chips button[aria-pressed=true]{border-color:var(--ink);color:var(--ink);font-weight:700}
+.dchip.newm{border-color:var(--line)}
+.code{background:var(--fill);color:var(--ink)}
+.bar{background:var(--fill)}
+label.ck .nm{font-size:15px;font-weight:500;line-height:1.4}label.ck input{width:22px;height:22px;border-radius:6px}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -316,7 +358,7 @@ function vToday() {
   const todo = D.checks.filter(c => /🟡/.test(c.state) && /^\d{4}-/.test(c.date) && c.date >= t).sort((a, b) => a.date < b.date ? -1 : 1).slice(0, 3);
   return `<div class="k">${md(t)}${viewDate ? ' · 미리보기 중' : ''}</div><h1>${esc(head)}</h1>${bkNag()}
   ${day ? `<div class="card tagcard"><div class="k">${before ? '첫날 미리보기 · ' + md(day.date) : '오늘 일정'}</div>
-    <div style="font-weight:700;font-size:20px">${esc(day.city)}</div>${plH(day.places)}
+    <div style="font-weight:700;font-size:19px;letter-spacing:-.02em">${esc(day.city)}</div>${plH(day.places)}
     <div style="margin-top:6px">${esc(day.plan)}</div><div class="note">${esc(day.note)}</div>
     <div style="margin-top:8px">${detailRows(day.date)}</div>${memoBox(day.date)}</div>` : ''}
   ${day ? todoCard(day.date, (before ? '첫날' : '오늘') + ' 챙길 것') : ''}
@@ -350,9 +392,9 @@ function vDays() {
   <div id="hits">${hitsH(dayQ)}</div>
   <div class="strip" id="strip">${strip}</div>
   <div class="daynav"><button data-day="${i > 0 ? D.days[i - 1].date : ''}"${i > 0 ? '' : ' disabled'} aria-label="전날">‹</button>
-    <div class="dhead"><div class="k">${md(sel)} · ${i + 1}일째 / ${D.days.length}일</div><h1 style="margin:2px 0;font-size:28px">${esc(x.city)}</h1><div class="sub">${esc(x.country)}</div></div>
+    <div class="dhead"><div class="k">${md(sel)} · ${i + 1}일째 / ${D.days.length}일</div><h1 style="margin:2px 0;font-size:24px">${esc(x.city)}</h1><div class="sub">${esc(x.country)}</div></div>
     <button data-day="${i < D.days.length - 1 ? D.days[i + 1].date : ''}"${i < D.days.length - 1 ? '' : ' disabled'} aria-label="다음 날">›</button></div>
-  <div class="card tagcard">${x.plan ? `<div style="font-size:18px;font-weight:600">${esc(x.plan)}</div>` : ''}${plH(x.places)}
+  <div class="card tagcard">${x.plan ? `<div style="font-size:16px;font-weight:600">${esc(x.plan)}</div>` : ''}${plH(x.places)}
     ${noteTxt([x.note]) && x.note.length > 60 ? more(noteTxt([x.note])) : noteTxt([x.note])}
     ${D.detail.some(y => y.date === sel) ? `<div style="margin-top:8px">${detailRows(sel)}</div>` : ''}${memoBox(sel)}</div>
   ${todoCard(sel, '이날 챙길 것')}
@@ -854,7 +896,7 @@ function bkNag() {
   const has = S.spend.length || Object.keys(S.checks).length || Object.keys(S.memos).length || Object.keys(E.cards).length;
   const d = bkAt() ? Math.floor((Date.now() - bkAt()) / 864e5) : null;
   if (!has || (d !== null && d < 7)) return '';
-  return `<div class="card" style="border-left:4px solid var(--red)"><b>💾 ${d === null ? '기록을 아직 한 번도 백업 안 했어' : `백업한 지 ${d}일 됐어`}</b>
+  return `<div class="card"><b style="color:var(--red)">💾 ${d === null ? '기록을 아직 한 번도 백업 안 했어' : `백업한 지 ${d}일 됐어`}</b>
     <p class="sub" style="margin:4px 0 0">폰을 잃어버려도 지출·짐 체크·스페인어 진도를 되살릴 수 있게, 버튼 한 번이면 끝나</p><div class="tools"><button data-bkfile>📁 지금 iCloud에 저장</button></div></div>`;
 }
 function bkMerge(v) {
