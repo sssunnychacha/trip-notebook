@@ -162,13 +162,28 @@ a.map{color:var(--ink);font-weight:500}a.map::before,.mapbtn::before{background:
 details.more>summary{color:var(--sub)}
 .month{color:var(--ink)}
 .tt .arr{color:var(--dim)}.tt small{color:var(--sub)}
-.chips button[aria-pressed=true]{border-color:var(--ink);color:var(--ink);font-weight:700}
+.chips button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:var(--bg);font-weight:700}
+/* 12/10 짐 체크 — 설명은 ⌄ 눌러야 보임 */
+.pkx{flex:none;margin-left:auto;min-width:36px;min-height:32px;padding:0 8px;border-radius:10px;background:none;color:var(--dim);font-size:16px;line-height:1}
+label.ck .pknote{display:none;margin-top:4px;white-space:pre-line}label.ck.open .pknote{display:block}label.ck.open .pkx{transform:rotate(180deg)}
 .dchip.newm{border-color:var(--line)}
 .code{background:var(--fill);color:var(--ink)}
 .bar{background:var(--fill)}
 .fixed .fx{display:flex;gap:12px;padding:8px 0;border-top:1px solid var(--line)}.fixed .k+.fx{border-top:0}
 .fxt{flex:none;width:3.3em;font-size:17px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.fxn{font-weight:600;font-size:15px}.fx.warn .fxt,.fx.warn .sub{color:var(--red)}
 label.ck .nm{font-size:15px;font-weight:500;line-height:1.4}label.ck input{width:22px;height:22px;border-radius:6px}
+/* ===== 12/10 시안 1+3 — 포인트 빙하 청록, 맨 위 탑승권 줄만 연한 청록 (사용자: 너무 흑백) ===== */
+:root{--bg:light-dark(#f2f4f5,#000000);--blue:light-dark(#2f7f86,#6cc3ca);--tag:light-dark(#e2f0f1,#13302f);--tint:light-dark(#e2f0f1,#13302f)}
+.fxt,.when,.tt .arr{color:var(--blue)}
+nav a[aria-current]{color:var(--blue);background:var(--tag);border-radius:10px}
+.pass{background:var(--tint);border-radius:16px;padding:12px 16px;margin:0 0 12px}
+.pass .pr{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-top:6px;padding-top:8px;border-top:1px dashed color-mix(in srgb,var(--blue) 40%,transparent)}
+.pass b{display:block;font-size:24px;line-height:1.05;letter-spacing:.01em;color:var(--blue)}
+.pass.city b{font-size:17px;letter-spacing:-.02em}
+.pass small{display:block;font-size:12px;color:var(--sub);margin-top:2px}
+.pass .pm{font-size:11.5px;color:var(--sub);text-align:center;padding-bottom:2px}
+.pass .r{text-align:right}
+.passcard{background:var(--tint);box-shadow:none}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -318,6 +333,15 @@ const detailRows = date => D.detail.filter(x => x.date === date).map(x => {
   <div>${esc(x.what)}</div>${x.addr ? mapA(x.addr, addrQ(x.addr, x.city)) : ''}
   ${n.length > 50 ? more(noteTxt([n])) : noteTxt([n])}${x.state ? `<div>${stateP(x.state)}</div>` : ''}</div></div>`; }).join('');
 
+function passH(m, t) {  // 오늘 화면 맨 위 탑승권 줄 (다음 이동 한 줄 요약)
+  if (!m) return '';
+  const tm = TM.exec(m.time || ''), f = (m.flight || [])[0], rc = f && /^([A-Z]{3})\s*→\s*([A-Z]{3})/.exec(f.route || '');
+  const op = (m.op || '').replace(/\s*\(.*$/, ''), ic = [...(m.mode || '→')][0];
+  return `<div class="pass${rc ? '' : ' city'}"><div class="k">${m.date === t ? '오늘 이동' : '다음 이동 · ' + md(m.date)}</div><div class="pr">
+  <div><b>${esc(rc ? rc[1] : m.from_)}</b><small>${rc ? esc(m.from_) + ' ' : ''}${tm ? tm[1] : ''}</small></div>
+  <div class="pm">${esc(op)}<br>${ic}</div>
+  <div class="r"><b>${esc(rc ? rc[2] : m.to)}</b><small>${tm ? tm[3] + (tm[2] ? '(+1)' : '') : ''}${rc ? ' ' + esc(m.to) : ''}</small></div></div></div>`;
+}
 const TM = /^(\d{1,2}:\d{2})\s*→\s*(익일\s*)?(\d{1,2}:\d{2})\s*(.*)$/;
 function moveCard(m, cls = '') {
   const [a, b] = m.ends || [], tm = TM.exec(m.time || '');
@@ -398,7 +422,7 @@ function vToday() {
   const mv = D.moves.find(m => m.date >= t);
   const st = D.stays.find(s => s.cin <= t && t < s.cout) || (before ? D.stays[0] : D.stays.find(s => s.cin > t));
   const todo = D.checks.filter(c => /🟡/.test(c.state) && /^\d{4}-/.test(c.date) && c.date >= t).sort((a, b) => a.date < b.date ? -1 : 1).slice(0, 3);
-  return `<div class="k">${md(t)}${viewDate ? ' · 미리보기 중' : ''}</div><h1>${esc(head)}</h1>${bkNag()}
+  return `<div class="k">${md(t)}${viewDate ? ' · 미리보기 중' : ''}</div><h1>${esc(head)}</h1>${passH(mv, t)}${bkNag()}
   ${day ? fixedCard(day.date, (before ? '출국일 ' + md(day.date) : '오늘') + ' 정해진 시간') : ''}
   ${day ? `<div class="card tagcard"><div class="k">${before ? '첫날 미리보기 · ' + md(day.date) : '오늘 일정'}</div>
     <div style="font-weight:700;font-size:19px;letter-spacing:-.02em">${esc(day.city)}</div>${plH(day.places)}
@@ -483,6 +507,8 @@ function vTodo() {
 }
 
 let packLeft = false;
+const pkOpen = new Set();  // 설명 펼친 짐 (화면 다시 그려도 유지)
+const pkNote = p => esc([p.where, p.state, p.buy && p.buy !== '-' ? p.buy : '', p.camino && '카미노: ' + p.camino].filter(Boolean).join(' · ')) + (p.memo ? '\n' + esc(p.memo) : '');
 function vPack() {
   const P = D.pack.filter(p => p.state !== '제외'), n = P.filter(p => S.checks[p.id]).length;
   const cats = [...new Set(P.map(p => p.cat))];
@@ -493,10 +519,10 @@ function vPack() {
   <div class="tools"><button id="left">${packLeft ? '전부 보기' : '안 챙긴 것만'}</button><button id="clear">체크 전부 지우기</button></div>
   <div id="confirm"></div>
   ${cats.map(c => { const items = P.filter(p => p.cat === c && (!packLeft || !S.checks[p.id]));
-    return items.length ? `<h2>${esc(c)}</h2>${items.map(p => `<label class="ck${S.checks[p.id] ? ' done' : ''}">
+    return items.length ? `<h2>${esc(c)}</h2>${items.map(p => `<label class="ck${S.checks[p.id] ? ' done' : ''}${pkOpen.has(p.id) ? ' open' : ''}">
     <input type="checkbox" data-ck="${esc(p.id)}"${S.checks[p.id] ? ' checked' : ''}>
-    <span><span class="nm">${esc(p.item)}${p.qty && p.qty !== '1' ? ' ×' + esc(p.qty) : ''}</span><br>
-    <span class="note">${esc([p.where, p.state, p.buy && p.buy !== '-' ? p.buy : '', p.camino && '카미노: ' + p.camino].filter(Boolean).join(' · '))}${p.memo ? '\n' + esc(p.memo) : ''}</span></span></label>`).join('')}` : ''; }).join('')}`;
+    <span><span class="nm">${esc(p.item)}${p.qty && p.qty !== '1' ? ' ×' + esc(p.qty) : ''}</span>${pkNote(p) ? `<span class="note pknote">${pkNote(p)}</span>` : ''}</span>
+    ${pkNote(p) ? `<button class="pkx" data-pkx="${esc(p.id)}" aria-label="설명 보기" aria-expanded="${pkOpen.has(p.id)}">⌄</button>` : ''}</label>`).join('')}` : ''; }).join('')}`;
 }
 
 // ---------- 돈: 하루예산 + 지출 기록 ----------
@@ -554,7 +580,7 @@ function vMoney() {
   const tAll = sumK(S.spend.filter(e => e.date >= first));
 
   return `<div class="k">${md(t)}${viewDate ? ' · 미리보기 중' : ''}${b ? ' · ' + esc(b.name) : ''}</div><h1>돈</h1>
-  ${b ? `<div class="card tagcard"><div class="k">오늘 쓴 돈 / 들고 다닐 돈</div>
+  ${b ? `<div class="card tagcard passcard"><div class="k">오늘 쓴 돈 / 들고 다닐 돈</div>
     <div class="big">${won(daily)}</div><div class="sub">/ ${won(b.carry)} · 밥 ${won(b.food)} + 잡비 ${won(b.misc)} + 교통 ${won(b.trans)}</div>${pctBar(daily, b.carry)}
     <p style="margin:8px 0 0;font-weight:600;color:${left < 0 ? 'var(--red)' : 'var(--blue)'}">${left >= 0 ? `${won(left)} 남음` : `${won(-left)} 넘음`}</p>
     ${extra ? `<p class="sub" style="margin:2px 0 0">투어·입장·숙소·표는 따로 셈: ${won(extra)}</p>` : ''}</div>`
@@ -976,6 +1002,10 @@ addEventListener('popstate', () => { if (!$('#viewer').hidden) closeViewer(); })
 addEventListener('online', () => { if (S.ts) push(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && navigator.onLine && S.ts) push(); });
 document.addEventListener('click', async e => {
+  const px = e.target.closest('[data-pkx]');
+  if (px) { e.preventDefault(); const k = px.dataset.pkx, row = px.closest('label.ck');
+    if (pkOpen.has(k)) pkOpen.delete(k); else pkOpen.add(k);
+    row.classList.toggle('open', pkOpen.has(k)); px.setAttribute('aria-expanded', pkOpen.has(k)); return; }
   if (e.target.closest('[data-bkfile]')) { bkFile(); return; }
   const sy = e.target.closest('[data-say]'); if (sy) { speak(sy.dataset.say); return; }
   const ea = e.target.closest('[data-es]'); if (ea) { esAct(ea.dataset.es); return; }
