@@ -185,6 +185,18 @@ nav a[aria-current]{color:var(--blue);background:var(--tag);border-radius:10px}
 .pass .r{text-align:right}
 .passcard{background:var(--tint);box-shadow:none}
 .card{box-shadow:0 1px 3px rgba(20,60,64,.07)}  /* 12/10 바탕 밝게(칙칙함) → 카드는 그림자로 구분 */
+
+/* 전체 예산 (12/10) — 2색은 validate_palette 통과: 라이트 #008b9c/#c47f1a, 다크 #00a3b0/#c98a2e */
+:root{--c1:light-dark(#008b9c,#00a3b0);--c2:light-dark(#c47f1a,#c98a2e)}
+.sbar{display:flex;gap:2px;height:12px;border-radius:4px;overflow:hidden;background:var(--fill);margin-top:8px}
+.sbar>i{display:block;height:100%}.sbar>i.a{background:var(--c1)}.sbar>i.b{background:var(--c2)}
+.sbar.thin{height:8px;margin-top:4px}
+.lg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-top:8px}
+.lg span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px;background:var(--fill)}
+.lg .a::before{background:var(--c1)}.lg .b::before{background:var(--c2)}
+.mrow{padding:8px 0;border-top:1px solid var(--line)}.mrow:first-of-type{border-top:0}
+.mrow .h{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.kv{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:14px;margin-top:10px}.kv b{font-variant-numeric:tabular-nums;text-align:right}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -552,6 +564,46 @@ function todaySpendCard(t) {
   <div><b class="num" style="font-size:20px">${won(used)}</b> <span class="sub">/ 들고 다닐 돈 ${won(b.carry)}</span></div>${pctBar(used, b.carry)}</div></a>`;
 }
 
+
+// ---------- 전체 예산 (정본 07_예산 + 앱에 적은 돈) ----------
+const CAT2B = {b: '식비', l: '식비', d: '식비', s: '식비', c: '식비', trans: '교통', big: '액티비티', pay: '숙박', misc: '기타 여행비'};
+const sbar = (a, b, tot, thin) => { const w = v => tot ? Math.max(0, Math.min(100, v / tot * 100)) : 0;
+  return `<div class="sbar${thin ? ' thin' : ''}" role="img" aria-label="결제 끝남 ${won(a)}, 여행 중 적은 돈 ${won(b)}, 예산 ${won(tot)}">${a ? `<i class="a" style="width:${w(a)}%"></i>` : ''}${b ? `<i class="b" style="width:${w(b)}%"></i>` : ''}</div>`; };
+function moneyAll() {
+  const M = D.money; if (!M) return '';
+  const first = D.days[0].date, log = S.spend.filter(e => e.date >= first), logged = sumK(log);
+  const byB = {}; log.forEach(e => { const k = CAT2B[e.cat] || '기타 여행비'; byB[k] = (byB[k] || 0) + (e.krw || 0); });
+  const left = M.total - M.paid - logged, avail = +S.avail || 16880000, gap = avail - (M.total - M.paid);
+  const row = ([n, tot, paid]) => { const u = byB[n] || 0, rest = tot - paid - u;
+    return `<div class="mrow"><div class="h"><span>${esc(n)}</span><span class="num">${rest < 0 ? `<b style="color:var(--red)">⚠ ${won(-rest)} 넘음</b>` : `${won(rest)} 남음`} <span class="sub">/ ${won(tot)}</span></span></div>${sbar(paid, u, tot, 1)}</div>`; };
+  // 적은 돈 통계
+  const byC = CATS.map(([k, n]) => [n, sumK(log.filter(e => e.cat === k))]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
+  const mx = byC.length ? byC[0][1] : 1;
+  const byCur = {}; log.forEach(e => { byCur[e.cur] = (byCur[e.cur] || 0) + e.amt; });
+  const days = new Set(log.map(e => e.date)).size;
+  return `<h2>여행 전체 예산</h2><div class="card">
+    <div class="k">정본 총예산</div><div class="big num">${won(M.total)}</div>
+    ${sbar(M.paid, logged, M.total)}
+    <div class="lg"><span class="a">결제 끝남</span><span class="b">여행 중 적은 돈</span><span>아직 안 씀</span></div>
+    <div class="kv"><span>결제 끝남</span><b>${won(M.paid)}</b><span>여행 중 적은 돈</span><b>${won(logged)}</b>
+    <span>아직 안 쓴 예산</span><b>${won(left)}</b></div>
+    <div class="kv" style="border-top:1px solid var(--line);padding-top:10px">
+    <span>내 여행비 <span class="sub">(직접 고치기)</span></span><b><input id="m-avail" inputmode="numeric" value="${avail.toLocaleString('ko-KR')}" aria-label="내 여행비" style="width:120px;text-align:right"></b>
+    <span>앞으로 쓸 예산</span><b>${won(M.total - M.paid)}</b>
+    <span>${gap >= 0 ? '여유' : '모자람'}</span><b style="color:${gap >= 0 ? 'var(--blue)' : 'var(--red)'}">${gap >= 0 ? '' : '⚠ '}${won(Math.abs(gap))}</b></div>
+    <p class="sub" style="margin:8px 0 0">총예산은 정본(07_예산) 기준이야. 앱에 적은 돈은 출발일부터 셈하고, 숙소·표는 숙박 줄에 같이 넣었어.</p></div>
+  <details><summary><h2 style="margin:0">분야별 예산</h2></summary><div class="card">${M.cats.map(row).join('')}
+    <div class="lg"><span class="a">결제 끝남</span><span class="b">여행 중 적은 돈</span></div></div></details>
+  <details><summary><h2 style="margin:0">지역별 예산</h2></summary><div class="card">${M.regions.map(([n, tot, paid]) =>
+    `<div class="mrow"><div class="h"><span>${esc(n)}</span><span class="num">${won(tot - paid)} 남음 <span class="sub">/ ${won(tot)}</span></span></div>${sbar(paid, 0, tot, 1)}</div>`).join('')}
+    <p class="sub" style="margin:6px 0 0">지역별은 결제 끝난 돈만 보여 줘.</p></div></details>
+  <details><summary><h2 style="margin:0">적은 돈 통계</h2></summary><div class="card">${byC.length ? `
+    <div class="kv" style="margin-top:0"><span>총 ${days}일 적음</span><b>${won(logged)}</b><span>하루 평균</span><b>${won(logged / Math.max(1, days))}</b></div>
+    <div class="k" style="margin-top:12px">어디에 썼나</div>${byC.map(([n, v]) => `<div class="mrow"><div class="h"><span>${esc(n)}</span><span class="num">${won(v)} <span class="sub">${Math.round(v / logged * 100)}%</span></span></div>
+      <div class="sbar thin"><i class="a" style="width:${v / mx * 100}%"></i></div></div>`).join('')}
+    <div class="k" style="margin-top:12px">통화별</div><div class="kv" style="margin-top:4px">${Object.entries(byCur).map(([c, a]) => `<span>${esc(CURN[c] || c)}</span><b>${num(a)}</b>`).join('')}</div>`
+    : '<p class="sub" style="margin:0">여행 중에 적은 돈이 생기면 여기에 모여.</p>'}</div></details>`;
+}
 function vMoney() {
   const t = today(), x = dayOf(t), b = budOf(t);
   const cur = mCur || (x && x.cur) || 'KRW', cat = mCat || guessCat();
@@ -588,6 +640,7 @@ function vMoney() {
   : `<div class="card"><p style="margin:0">${t < first ? '아직 출발 전이라 하루 예산 비교는 없어. 날짜를 여행 중으로 바꾸면 그날 기준으로 볼 수 있어.' : '이 날은 나라별 하루 예산이 없는 날(비행기 이동·귀국)이야.'}</p>
     ${list.length ? `<p class="sub" style="margin:6px 0 0">이 날 적은 돈 ${won(daily + extra)}</p>` : ''}</div>`}
 
+  ${moneyAll()}
   <h2>쓴 돈 적기</h2><div class="card">
   <div class="tools" style="margin-top:0"><input class="amt" id="m-amt" inputmode="decimal" placeholder="얼마" aria-label="금액">
   <select id="m-cur" aria-label="통화">${curs.map(c => `<option value="${c}"${c === cur ? ' selected' : ''}>${esc(CURN[c] || c)}</option>`).join('')}</select></div>
@@ -1050,6 +1103,7 @@ document.addEventListener('change', e => {
   if (k) { if (e.target.checked) S.checks[k] = 1; else delete S.checks[k]; save(); render(); }
   if (e.target.id === 'bk-load' && e.target.files[0]) { e.target.files[0].text().then(t => { try { bkMerge(JSON.parse(t)); } catch (er) { toast('여행 수첩 백업 파일이 아니야'); } }); e.target.value = ''; }
   if (e.target.id === 'm-cur') { mCur = e.target.value; liveKrw(); }
+  if (e.target.id === 'm-avail') { const v = parseInt(e.target.value.replace(/\D/g, ''), 10); if (v > 0) S.avail = v; else delete S.avail; save(); render(); }
   const rk = e.target.dataset.rate;
   if (rk) { const v = parseFloat(e.target.value.replace(/,/g, '')); if (v > 0 && v !== D.rates[rk]) S.rates[rk] = v; else delete S.rates[rk]; save(); render(); }
   if (e.target.id === 'pick') { mCur = null; delAsk = null; viewDate = e.target.value && e.target.value !== iso(new Date()) ? e.target.value : null; render(); }
