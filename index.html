@@ -197,6 +197,11 @@ nav a[aria-current]{color:var(--blue);background:var(--tag);border-radius:10px}
 .mrow{padding:8px 0;border-top:1px solid var(--line)}.mrow:first-of-type{border-top:0}
 .mrow .h{display:flex;justify-content:space-between;gap:8px;font-size:14px}
 .kv{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:14px;margin-top:10px}.kv b{font-variant-numeric:tabular-nums;text-align:right}
+
+/* 영수증 읽기 (12/10) */
+.rc{display:flex;gap:8px;margin-bottom:8px}.rc label,.rc button{flex:1;text-align:center;padding:10px;border-radius:12px;background:var(--tint);color:var(--blue);font-weight:600;font-size:14px;cursor:pointer}
+.rc input[type=file]{display:none}#m-ocr:empty{display:none}#m-ocr{font-size:13px;margin:0 0 8px;padding:8px 10px;border-radius:10px;background:var(--fill)}
+#m-ocr textarea{width:100%;min-height:90px;margin-top:6px;font-size:13px;box-sizing:border-box}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -642,6 +647,7 @@ function vMoney() {
 
   ${moneyAll()}
   <h2>쓴 돈 적기</h2><div class="card">
+  <div class="rc"><label>📸 영수증 찍기<input type="file" id="m-rcpt" accept="image/*" capture="environment"></label><button id="m-paste">📋 글자 붙여넣기</button></div><div id="m-ocr"></div>
   <div class="tools" style="margin-top:0"><input class="amt" id="m-amt" inputmode="decimal" placeholder="얼마" aria-label="금액">
   <select id="m-cur" aria-label="통화">${curs.map(c => `<option value="${c}"${c === cur ? ' selected' : ''}>${esc(CURN[c] || c)}</option>`).join('')}</select></div>
   <div class="sub" id="m-krw">${cur === 'KRW' ? '' : esc(rateTxt(cur)) + ' 어림'}</div>
@@ -687,6 +693,46 @@ function liveKrw() {
   const a = parseFloat(($('#m-amt')?.value || '').replace(/,/g, '')), c = $('#m-cur')?.value, el = $('#m-krw');
   if (!el || !c) return;
   el.textContent = c === 'KRW' ? '' : a > 0 ? `≈ ${won(a * rate(c))} (${rateTxt(c)} 어림)` : `${rateTxt(c)} 어림`;
+}
+
+// ---------- 영수증 읽기: 사진 → Tesseract.js(폰 안에서 글자 인식, 처음 한 번 인터넷 필요) / 라이브 텍스트로 복사한 글자 붙여넣기 ----------
+const RC_KEY = /(total|totale|importe|a pagar|amount|summe|gesamt|montant|valor|pagar|grand|합계|결제|받을)/i, RC_NOT = /(sub ?-?total|subtotal|iva|tax|vat|propina|tip|cambio|change|recibido|descuento)/i;
+const RC_CUR = [[/€|\bEUROS?\b|\bEUR\b/i, 'EUR'], [/R\$|\bBRL\b/i, 'BRL'], [/US\$|\bUSD\b/i, 'USD'], [/\bMAD\b|\bDH\b|dirham/i, 'MAD'], [/S\/|\bPEN\b|soles/i, 'PEN'],
+  [/\bBs\.?\s?\d|\bBOB\b/i, 'BOB'], [/\bCLP\b/i, 'CLP'], [/\bCOP\b/i, 'COP'], [/\bARS\b/i, 'ARS'], [/\bMXN\b/i, 'MXN'], [/\bGTQ\b/i, 'GTQ'], [/₩|\bKRW\b|원/, 'KRW']];
+const rcNums = line => (line.match(/\d{1,3}(?:[.,' ]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?/g) || []).map(tk => {
+  const t = tk.replace(/[' ]/g, ''), i = Math.max(t.lastIndexOf('.'), t.lastIndexOf(','));
+  return i >= 0 && t.length - i - 1 <= 2 ? +(t.slice(0, i).replace(/[.,]/g, '') + '.' + t.slice(i + 1)) : +t.replace(/[.,]/g, ''); }).filter(v => v > 0 && v < 1e8);
+function rcParse(text) {
+  const lines = text.split(/\n+/).map(l => l.trim()).filter(Boolean);
+  let amt = 0;
+  lines.forEach((l, i) => { if (RC_KEY.test(l) && !RC_NOT.test(l)) { let n = rcNums(l); if (!n.length) n = rcNums(lines[i + 1] || ''); n = n.filter(v => !(v >= 1900 && v <= 2100 && v % 1 === 0)); if (n.length) amt = Math.max(amt, ...n); } });
+  if (!amt) { const all = lines.flatMap(rcNums).filter(v => !(v >= 1900 && v <= 2100 && v % 1 === 0)); if (all.length) amt = Math.max(...all); }
+  const cur = (RC_CUR.find(([re]) => re.test(text)) || [])[1];
+  const shop = lines.find(l => /[A-Za-zÀ-ÿ가-힣]{3}/.test(l) && !/\d{3}/.test(l));
+  const cat = /hotel|hostel|hostal|alojamiento|airbnb/i.test(text) ? 'pay' : /bus|tren|train|taxi|metro|uber|cabify|renfe/i.test(text) ? 'trans'
+    : /museo|museum|entrada|ticket|tour|admission/i.test(text) ? 'big' : /caf[eé]|coffee|espresso|cerveza|beer|vino|wine/i.test(text) ? 'c' : null;
+  return {amt, cur, shop, cat};
+}
+function rcApply(text) {
+  const r = rcParse(text), box = $('#m-ocr');
+  if (r.amt) { $('#m-amt').value = r.amt; }
+  const sel = $('#m-cur');
+  if (r.cur && sel && [...sel.options].some(o => o.value === r.cur)) { sel.value = r.cur; mCur = r.cur; }
+  if (r.shop && !$('#m-memo').value) $('#m-memo').value = r.shop.slice(0, 40);
+  if (r.cat) { mCat = r.cat; document.querySelectorAll('[data-cat]').forEach(b => b.setAttribute('aria-pressed', b.dataset.cat === r.cat)); }
+  liveKrw();
+  box.innerHTML = (r.amt ? `읽은 값: <b>${esc(num(r.amt))} ${esc(CURN[sel.value] || sel.value)}</b>${r.shop ? ' · ' + esc(r.shop.slice(0, 30)) : ''}<br>맞는지 보고 고친 다음 「적기」 눌러 줘.`
+    : '금액을 못 찾았어 😢 직접 넣어 줘.') + `<details><summary class="sub">읽은 글자 보기</summary><textarea readonly>${esc(text)}</textarea></details>`;
+}
+let rcLib = null;
+const rcLoad = () => rcLib || (rcLib = new Promise((ok, no) => { const sc = document.createElement('script');
+  sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'; sc.onload = () => ok(window.Tesseract); sc.onerror = () => { rcLib = null; no(); }; document.head.appendChild(sc); }));
+async function rcPhoto(file) {
+  const box = $('#m-ocr'); box.textContent = '영수증 읽는 중… (처음 한 번은 글자 인식 파일을 받느라 1분쯤 걸려)';
+  try { const T = await rcLoad();
+    const {data} = await T.recognize(file, 'eng', {logger: m => { if (m.status === 'recognizing text') box.textContent = `영수증 읽는 중… ${Math.round(m.progress * 100)}%`; }});
+    rcApply(data.text || '');
+  } catch (er) { box.innerHTML = '사진으로 읽기를 못 했어 (처음엔 인터넷이 필요해).<br>대신 사진 앱에서 영수증 글자를 길게 눌러 복사한 다음 「📋 글자 붙여넣기」를 써 줘.'; }
 }
 function addSpend() {
   const a = parseFloat(($('#m-amt').value || '').replace(/,/g, '')), c = $('#m-cur').value;
@@ -1089,7 +1135,10 @@ document.addEventListener('click', async e => {
     navigator.clipboard?.writeText(t).then(() => { bkMark(); toast('기록 복사함 · 메모 앱에 붙여 둬'); }, () => { $('#bk-box').innerHTML = `<textarea readonly>${esc(t)}</textarea>`; toast('길게 눌러 복사해 줘'); }); return; }
   if (id === 'bk-open') { $('#bk-box').innerHTML = '<textarea id="bk-in" placeholder="복사해 둔 기록 붙여넣기"></textarea><div class="tools"><button id="bk-merge">합치기</button></div>'; return; }
   if (id === 'bk-merge') { try { bkMerge(JSON.parse($('#bk-in').value)); } catch (er) { toast('백업 글이 아니야. 복사한 걸 그대로 붙여 줘'); } return; }
-  if (id === 'm-add') { addSpend(); return; }
+  if (id === 'm-add') { addSpend(); $('#m-ocr') && ($('#m-ocr').innerHTML = ''); return; }
+  if (id === 'm-paste') { $('#m-ocr').innerHTML = '사진 앱에서 영수증 글자를 길게 눌러 「복사」한 다음 여기에 붙여 줘.<textarea id="m-rctext" placeholder="여기에 붙여넣기"></textarea><div class="tools"><button id="m-rcread">읽기</button></div>';
+    navigator.clipboard?.readText?.().then(t => { if (t && /\d/.test(t)) { $('#m-rctext').value = t; } }).catch(() => {}); return; }
+  if (id === 'm-rcread') { const t = $('#m-rctext').value; if (t.trim()) rcApply(t); return; }
   if (id === 'past') { showPast = !showPast; render(); }
   else if (id === 'left') { packLeft = !packLeft; render(); }
   else if (id === 'reset-day') { viewDate = null; mCur = null; render(); }
@@ -1103,6 +1152,7 @@ document.addEventListener('change', e => {
   if (k) { if (e.target.checked) S.checks[k] = 1; else delete S.checks[k]; save(); render(); }
   if (e.target.id === 'bk-load' && e.target.files[0]) { e.target.files[0].text().then(t => { try { bkMerge(JSON.parse(t)); } catch (er) { toast('여행 수첩 백업 파일이 아니야'); } }); e.target.value = ''; }
   if (e.target.id === 'm-cur') { mCur = e.target.value; liveKrw(); }
+  if (e.target.id === 'm-rcpt' && e.target.files[0]) { rcPhoto(e.target.files[0]); e.target.value = ''; }
   if (e.target.id === 'm-avail') { const v = parseInt(e.target.value.replace(/\D/g, ''), 10); if (v > 0) S.avail = v; else delete S.avail; save(); render(); }
   const rk = e.target.dataset.rate;
   if (rk) { const v = parseFloat(e.target.value.replace(/,/g, '')); if (v > 0 && v !== D.rates[rk]) S.rates[rk] = v; else delete S.rates[rk]; save(); render(); }
