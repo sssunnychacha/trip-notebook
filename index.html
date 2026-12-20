@@ -578,7 +578,7 @@ function moneyAll() {
   const M = D.money; if (!M) return '';
   const first = D.days[0].date, log = S.spend.filter(e => e.date >= first), logged = sumK(log);
   const byB = {}; log.forEach(e => { const k = CAT2B[e.cat] || '기타 여행비'; byB[k] = (byB[k] || 0) + (e.krw || 0); });
-  const left = M.total - M.paid - logged, avail = +S.avail || 16880000, gap = avail - (M.total - M.paid);
+  const left = M.total - M.paid - logged, avail = +S.avail || 14761000, gap = avail - (M.total - M.paid);
   const row = ([n, tot, paid]) => { const u = byB[n] || 0, rest = tot - paid - u;
     return `<div class="mrow"><div class="h"><span>${esc(n)}</span><span class="num">${rest < 0 ? `<b style="color:var(--red)">⚠ ${won(-rest)} 넘음</b>` : `${won(rest)} 남음`} <span class="sub">/ ${won(tot)}</span></span></div>${sbar(paid, u, tot, 1)}</div>`; };
   // 적은 돈 통계
