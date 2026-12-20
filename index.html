@@ -616,34 +616,36 @@ function vMoney() {
   const daily = sumK(list.filter(e => DAILY.has(e.cat))), extra = sumK(list.filter(e => !DAILY.has(e.cat)));
   const curs = [...new Set([x && x.cur, 'KRW', 'USD', 'EUR', ...Object.keys(D.rates)].filter(Boolean))];
   const left = b ? b.carry - daily : 0;
-  // 이 나라(같은 예산 줄)에서 오늘까지
-  let cty = '';
-  if (b) {
-    const ds = D.days.filter(y => y.bud === x.bud && y.date <= t).map(y => y.date), set = new Set(ds);
-    const used = sumK(S.spend.filter(e => set.has(e.date) && DAILY.has(e.cat))), plan = ds.length * b.carry;
-    const nm = x.country.replace(/^\W+/, '').trim();
-    const bigs = D.big.filter(g => g.country === nm);
-    const bigUsed = sumK(S.spend.filter(e => set.has(e.date) && e.cat === 'big'));
-    cty = `<h2>${esc(b.name)} ${ds.length}일째까지</h2><div class="card">
-    <div><b class="num" style="font-size:20px">${won(used)}</b> <span class="sub">/ ${won(plan)} (하루 ${won(b.carry)} × ${ds.length}일)</span></div>${pctBar(used, plan)}
-    <p class="sub" style="margin:6px 0 0">하루 평균 ${won(used / ds.length)} · ${used <= plan ? `${won(plan - used)} 남음` : `${won(used - plan)} 넘음`}</p>
-    ${bigs.length ? `<div class="k" style="margin-top:10px">따로 잡아 둔 큰 돈</div>${bigs.map(g => `<div>${esc(g.item)} <span class="sub">${won(g.krw)}</span></div>`).join('')}
-      <div class="sub">투어·입장으로 적은 돈 ${won(bigUsed)}</div>` : ''}</div>`;
-  }
-  // 여행 전체(출발일~오늘)
-  const first = D.days[0].date, tripDays = D.days.filter(y => y.date <= t && y.bud != null);
-  const tset = new Set(tripDays.map(y => y.date));
-  const tUsed = sumK(S.spend.filter(e => tset.has(e.date) && DAILY.has(e.cat)));
-  const tPlan = tripDays.reduce((a, y) => a + D.budget[y.bud].carry, 0);
-  const tAll = sumK(S.spend.filter(e => e.date >= first));
+  // 어제까지 계획과 비교: 돈을 적은 날만 셈(안 적은 날이 아낀 돈으로 잡히지 않게). 오늘은 위 큰 숫자에서 따로 봄
+  const first = D.days[0].date, real = iso(new Date());
+  const past = D.days.filter(y => y.date < t && y.bud != null), hasLog = y => spentOn(y.date).length > 0;
+  const logDays = past.filter(hasLog), noLog = past.filter(y => !hasLog(y) && y.date < real);
+  const sumDays = ds => { const set = new Set(ds.map(y => y.date)); return sumK(S.spend.filter(e => set.has(e.date) && DAILY.has(e.cat))); };
+  const planDays = ds => ds.reduce((a, y) => a + D.budget[y.bud].carry, 0);
+  const diff = planDays(logDays) - sumDays(logDays);
+  const sd = s => `${+s.slice(5, 7)}/${+s.slice(8)}`;
+  const pace = !logDays.length ? '' : diff === 0 ? '어제까지 딱 계획대로 썼어' : `어제까지 계획보다 ${won(Math.abs(diff))} ${diff > 0 ? '아꼈어 👍' : '더 썼어'}`;
+  const miss = !noLog.length ? '' : `${noLog.slice(-3).map(y => sd(y.date)).join(', ')}${noLog.length > 3 ? ` 등 ${noLog.length}일은` : '은'} 안 적어서 계산에서 뺐어`;
+  // 자세히 보기: 나라별(적은 날만) · 큰 돈 · 전부 합계
+  const upto = D.days.filter(y => y.date <= t && y.bud != null && hasLog(y)), byCty = {};
+  upto.forEach(y => { (byCty[y.bud] = byCty[y.bud] || []).push(y); });
+  const nm = x ? x.country.replace(/^\W+/, '').trim() : '', bigs = D.big.filter(g => g.country === nm);
+  const upSpend = S.spend.filter(e => e.date >= first && e.date <= t), outside = sumK(upSpend.filter(e => !DAILY.has(e.cat)));
+  const more = t < first ? '' : `<details class="more"><summary>자세히 보기</summary>
+    <div class="k">나라별 밥·잡비·교통 (적은 날만)</div>
+    ${Object.entries(byCty).map(([i, ds]) => { const u = sumDays(ds), pl = planDays(ds); return `<div class="mrow"><div class="h"><span>${esc(D.budget[i].name)} <span class="sub">${ds.length}일</span></span>
+      <span class="num"${u > pl ? ' style="color:var(--red)"' : ''}>${won(u)} 씀 <span class="sub">/ ${won(pl)}</span></span></div>${pctBar(u, pl)}</div>`; }).join('') || '<p class="sub" style="margin:4px 0 0">아직 적은 돈이 없어.</p>'}
+    <div class="kv"><span>투어·입장·숙소·표</span><b>${won(outside)}</b><span>출발부터 적은 돈 전부</span><b>${won(sumK(upSpend))}</b></div>
+    ${bigs.length ? `<div class="k" style="margin-top:10px">${esc(nm)}에서 따로 잡아 둔 큰 돈</div>${bigs.map(g => `<div>${esc(g.item)} <span class="sub">${won(g.krw)}</span></div>`).join('')}` : ''}</details>`;
+  const foot = (pace ? `<p style="margin:12px 0 0;font-weight:600${diff < 0 ? ';color:var(--red)' : ''}">${pace}</p>` : '') + (miss ? `<p class="sub" style="margin:4px 0 0">${miss}</p>` : '') + more;
 
   return `<div class="k">${md(t)}${viewDate ? ' · 미리보기 중' : ''}${b ? ' · ' + esc(b.name) : ''}</div><h1>돈</h1>
-  ${b ? `<div class="card tagcard passcard"><div class="k">오늘 쓴 돈 / 들고 다닐 돈</div>
-    <div class="big">${won(daily)}</div><div class="sub">/ ${won(b.carry)} · 밥 ${won(b.food)} + 잡비 ${won(b.misc)} + 교통 ${won(b.trans)}</div>${pctBar(daily, b.carry)}
-    <p style="margin:8px 0 0;font-weight:600;color:${left < 0 ? 'var(--red)' : 'var(--blue)'}">${left >= 0 ? `${won(left)} 남음` : `${won(-left)} 넘음`}</p>
-    ${extra ? `<p class="sub" style="margin:2px 0 0">투어·입장·숙소·표는 따로 셈: ${won(extra)}</p>` : ''}</div>`
+  ${b ? `<div class="card tagcard passcard"><div class="k">${t === real ? '오늘' : md(t)} ${left >= 0 ? '더 써도 되는 돈' : '넘게 쓴 돈'}</div>
+    <div class="big"${left < 0 ? ' style="color:var(--red)"' : ''}>${won(Math.abs(left))}</div>${pctBar(daily, b.carry)}
+    <p class="sub" style="margin:6px 0 0">${won(daily)} 씀 / 하루 ${won(b.carry)} (밥·잡비·교통)</p>
+    ${extra ? `<p class="sub" style="margin:2px 0 0">투어·입장·숙소·표 ${won(extra)}은 따로 셈</p>` : ''}${foot}</div>`
   : `<div class="card"><p style="margin:0">${t < first ? '아직 출발 전이라 하루 예산 비교는 없어. 날짜를 여행 중으로 바꾸면 그날 기준으로 볼 수 있어.' : '이 날은 나라별 하루 예산이 없는 날(비행기 이동·귀국)이야.'}</p>
-    ${list.length ? `<p class="sub" style="margin:6px 0 0">이 날 적은 돈 ${won(daily + extra)}</p>` : ''}</div>`}
+    ${list.length ? `<p class="sub" style="margin:6px 0 0">이 날 적은 돈 ${won(daily + extra)}</p>` : ''}${t < first ? '' : foot}</div>`}
 
   ${moneyAll()}
   <h2>쓴 돈 적기</h2><div class="card">
@@ -669,11 +671,6 @@ function vMoney() {
     <div class="row"><div class="when">점심</div><div class="what">${esc(b.hl)}</div></div>
     <div class="row"><div class="when">저녁</div><div class="what">${esc(b.hd)}</div></div>
     ${b.memo ? `<div class="note" style="margin-top:6px">${esc(b.memo)}</div>` : ''}</div>` : ''}
-
-  ${cty}
-  ${tripDays.length ? `<h2>여행 전체 (${tripDays.length}일)</h2><div class="card">
-    <div><b class="num" style="font-size:20px">${won(tUsed)}</b> <span class="sub">/ ${won(tPlan)} 들고 다닐 돈 합계</span></div>${pctBar(tUsed, tPlan)}
-    <p class="sub" style="margin:6px 0 0">${tUsed <= tPlan ? won(tPlan - tUsed) + ' 아낌' : won(tUsed - tPlan) + ' 넘음'} · 투어·숙소·표까지 다 합치면 ${won(tAll)}</p></div>` : ''}
 
   <h2>다른 날 보기·적기</h2><div class="tools"><input type="date" id="pick" value="${esc(t)}" style="flex:1" aria-label="날짜 고르기">
   ${viewDate ? '<button id="reset-day">진짜 오늘로</button>' : ''}</div>
