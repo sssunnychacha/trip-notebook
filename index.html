@@ -873,7 +873,7 @@ const GLV = [  // [필요 레슨, 이름, 만들기]
   ['n10', '🇧🇴 볼리비아 가격', () => rnd(5, 250)], ['n10', '🇨🇴 콜롬비아 가격', () => Math.random() < .6 ? rnd(4, 120) * 500 : rnd(10, 90) * 10000],
   ['n10', '🇲🇽 멕시코 가격', () => rnd(3, 180) * 5]];
 const started = lid => { const l = eIx().L[lid]; return !!l && l.cards.some(c => E.cards[c.id]); };
-const lvOpen = i => i === 0 || started(GLV[i][0]);
+const lvOpen = i => started(GLV[i][0]);  // 0~10도 숫자 1과(n1)를 시작해야 열림
 function newGameQ() { const s = ES_S; s.n = GLV[s.lv][2](); s.ans = ''; s.res = null; s.flip = false; if (s.gm === 'ear') speak(esNum(s.n)); }
 
 // ---------- 화면 ----------
@@ -957,7 +957,7 @@ function vEs() {
   const due = dueIds().length, per = perDay(), done = (E.log[rToday()] || {}).nw || 0, more = nextNew(1).length;
   const studyBtns = `<div class="btns">${per - done > 0 && more ? `<button class="esbtn pri" data-es="learn">오늘 배우기 (${Math.min(per - done, nextNew(per - done).length)}장)</button>` : ''}
     ${due ? `<button class="esbtn${per - done > 0 && more ? '' : ' pri'}" data-es="review">복습 ${Math.min(due, ES_CAP)}장</button>` : ''}
-    <button class="esbtn" data-es="game">🔢 숫자 게임</button></div>
+    ${started('n1') ? '<button class="esbtn" data-es="game">🔢 숫자 게임</button>' : '<button class="esbtn" disabled aria-disabled="true" style="opacity:.55">🔒 숫자 게임 <span class="sub" style="display:block;font-size:13px">숫자 1과를 시작하면 열려</span></button>'}</div>
     ${per - done <= 0 && more ? `<p class="sub">오늘 새 카드는 다 했어 ✅ <button class="mini" data-es="learnMore">조금 더 배우기</button></p>` : ''}`;
   let top;
   if (isLocal()) {
@@ -1037,7 +1037,7 @@ function esAct(a) {
       eSave();
     }
   }
-  else if (k === 'game') { ES_S = {mode: 'game', lv: 0, gm: 'read', score: [0, 0]}; for (let i = GLV.length - 1; i > 0; i--) if (lvOpen(i) && i < 6) { ES_S.lv = i; break; } newGameQ(); esLast = Date.now(); }
+  else if (k === 'game') { if (!started('n1')) return; ES_S = {mode: 'game', lv: 0, gm: 'read', score: [0, 0]}; for (let i = GLV.length - 1; i > 0; i--) if (lvOpen(i) && i < 6) { ES_S.lv = i; break; } newGameQ(); esLast = Date.now(); }
   else if (k === 'glv') { s.lv = +x; newGameQ(); }
   else if (k === 'gm') { s.gm = x; newGameQ(); }
   else if (k === 'gslow') { speak(esNum(s.n), true); return; }
