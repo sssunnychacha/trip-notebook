@@ -549,7 +549,7 @@ function vPack() {
 const CURN = {KRW: '원', EUR: '유로', USD: '달러', BRL: '헤알', ARS: '아르헨티나 페소', CLP: '칠레 페소', BOB: '볼리비아노',
   PEN: '솔', COP: '콜롬비아 페소', CRC: '콜론', NIO: '코르도바', GTQ: '케찰', MXN: '멕시코 페소', MAD: '디르함'};
 const CATS = [['b', '아침'], ['l', '점심'], ['d', '저녁'], ['s', '간식'], ['c', '커피·술'], ['misc', '잡비'], ['trans', '교통'],
-  ['big', '투어·입장'], ['pay', '숙소·표']];
+  ['big', '투어·입장'], ['pay', '숙소·표'], ['etc', '기타(예산 밖)']];  // etc: 담배 등 하루 예산에 안 넣는 것
 const CATN = Object.fromEntries(CATS);
 const DAILY = new Set(['b', 'l', 'd', 's', 'c', 'misc', 'trans']);  // 들고 다닐 돈에 들어가는 것
 const rate = c => c === 'KRW' ? 1 : +(S.rates[c] || D.rates[c] || 0);
