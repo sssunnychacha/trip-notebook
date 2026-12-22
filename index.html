@@ -31,7 +31,7 @@ h2{font-size:20px;margin:28px 0 10px}
 .k{font-size:14px;color:var(--sub);margin-bottom:2px;font-weight:600}
 .row{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .row:first-child{border-top:0}
-.when{flex:none;width:3.4em;font-weight:700;color:var(--blue);font-size:15px;padding-top:2px}
+.when{flex:none;width:3.7em;overflow-wrap:anywhere;font-weight:700;color:var(--blue);font-size:15px;padding-top:2px}
 .what{flex:1}
 .note{font-size:16px;color:var(--ink);white-space:pre-line;overflow-wrap:anywhere}
 .pl{font-size:15px;color:var(--sub);margin:4px 0 0}.pl b{color:var(--ink);font-weight:600}
@@ -347,7 +347,7 @@ const mapBtn = (label, q) => `<a class="mapbtn" href="${esc(mapUrl(q))}" target=
 const bookH = (docs, links, codes) => ((docs || []).length || (links || []).length ? `<div>${docH(docs)}${goH(links, codes)}</div>` : '') + ((codes || []).length ? `<div>${codesH(codes)}</div>` : '');
 const detailRows = date => D.detail.filter(x => x.date === date).map(x => {
   const n = [x.note, x.book && '예약: ' + x.book, x.memo].filter(Boolean).join('\n');
-  return `<div class="row"><div class="when">${esc(x.when)}</div><div class="what">
+  return `<div class="row"><div class="when">${esc(x.when).replace(/~/g, "~<wbr>")}</div><div class="what">
   <div>${esc(x.what)}</div>${x.addr ? mapA(x.addr, addrQ(x.addr, x.city)) : ''}
   ${n.length > 50 ? more(noteTxt([n])) : noteTxt([n])}${x.state ? `<div>${stateP(x.state)}</div>` : ''}</div></div>`; }).join('');
 
