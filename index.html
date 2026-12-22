@@ -295,10 +295,11 @@ const addrH = (a, city) => a ? a.split(' · ').map(p => { const t = p.replace(/\
 const fxS = o => `<span class="fx" role="button" data-copy="${esc(o)}">${esc(o)}</span>`;
 const LATIN = /[A-ZÀ-ÖØ-Ý][A-Za-zÀ-ÖØ-öø-ÿŒœ\d'’.&-]*(?: (?:[A-Za-zÀ-ÖØ-öø-ÿŒœ&][A-Za-zÀ-ÖØ-öø-ÿŒœ\d'’.&-]*|\d+(?![\d:~.])))*/g;
 const latinH = t => { let o = '', i = 0; for (const m of t.matchAll(LATIN)) { const w = m[0]; if (w.length < 4 || !/[a-zà-öø-ÿ]{2}/.test(w)) continue; o += esc(t.slice(i, m.index)) + fxS(w); i = m.index + w.length; } return o + esc(t.slice(i)); };
+const JOSA = /^(?:으로|에서|까지|부터|이랑|로|에|의|행|역|발|점|을|를|은|는|와|과|도)(?![가-힣])/;
 const nameH = (t, city) => { t = String(t || ''); const low = t.toLowerCase(), hits = [], ko = c => c && /[가-힣]/.test(c);
   for (const [k, o, c] of D.names || []) { if (c && !String(city || '').includes(c) || low.includes(o.toLowerCase())) continue;
-    for (let i = t.indexOf(k); i >= 0; i = t.indexOf(k, i + 1)) { const e = i + k.length;
-      if (ko(t[i - 1]) || ko(t[e]) || t[i - 1] === '(' && t[e] === ')' || hits.some(h => i < h.e && e > h.i)) continue;
+    for (let i = t.indexOf(k); i >= 0; i = t.indexOf(k, i + 1)) { let e = i + k.length; const js = JOSA.exec(t.slice(e)); if (js) e += js[0].length;
+      if (ko(t[i - 1]) || ko(t[e]) || hits.some(h => i < h.e && e > h.i)) continue;
       hits.push({i, e, o}); break; } }
   let r = '', p = 0; const said = new Set(); for (const h of hits.sort((a, b) => a.i - b.i)) { if (said.has(h.o)) continue; said.add(h.o); r += latinH(t.slice(p, h.e)) + ' (' + fxS(h.o) + ')'; p = h.e; }
   return r + latinH(t.slice(p)); };
@@ -498,7 +499,7 @@ function vDays() {
     <div class="dhead"><div class="k">${md(sel)} · ${i + 1}일째 / ${D.days.length}일</div><h1 style="margin:2px 0;font-size:24px">${esc(x.city)}</h1><div class="sub">${esc(x.country)}</div></div>
     <button data-day="${i < D.days.length - 1 ? D.days[i + 1].date : ''}"${i < D.days.length - 1 ? '' : ' disabled'} aria-label="다음 날">›</button></div>
   ${fixedCard(sel, '이날 정해진 시간')}
-  <div class="card tagcard">${x.plan ? `<div style="font-size:16px;font-weight:600">${esc(x.plan)}</div>` : ''}${plH(x.places)}
+  <div class="card tagcard">${x.plan ? `<div style="font-size:16px;font-weight:600">${nameH(x.plan, x.city)}</div>` : ''}${plH(x.places)}
     ${noteTxt([x.note]) && x.note.length > 60 ? more(noteTxt([x.note])) : noteTxt([x.note])}
     ${D.detail.some(y => y.date === sel) ? `<div style="margin-top:8px">${detailRows(sel)}</div>` : ''}${memoBox(sel)}</div>
   ${todoCard(sel, '이날 챙길 것')}
