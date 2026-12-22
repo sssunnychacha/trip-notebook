@@ -295,7 +295,7 @@ const addrH = (a, city) => a ? a.split(' · ').map(p => { const t = p.replace(/\
 const fxS = o => `<span class="fx" role="button" data-copy="${esc(o)}">${esc(o)}</span>`;
 const LATIN = /[A-ZÀ-ÖØ-Ý][A-Za-zÀ-ÖØ-öø-ÿŒœ\d'’.&-]*(?: (?:[A-Za-zÀ-ÖØ-öø-ÿŒœ&][A-Za-zÀ-ÖØ-öø-ÿŒœ\d'’.&-]*|\d+(?![\d:~.])))*/g;
 const latinH = t => { let o = '', i = 0; for (const m of t.matchAll(LATIN)) { const w = m[0]; if (w.length < 4 || !/[a-zà-öø-ÿ]{2}/.test(w)) continue; o += esc(t.slice(i, m.index)) + fxS(w); i = m.index + w.length; } return o + esc(t.slice(i)); };
-const JOSA = /^(?:으로|에서|까지|부터|이랑|로|에|의|행|역|발|점|을|를|은|는|와|과|도)(?![가-힣])/;
+const JOSA = /^(?:행|역|발|점)?(?:으로|에서|까지|부터|이랑|로|에|의|을|를|은|는|와|과|도)?(?![가-힣])/;
 const nameH = (t, city) => { t = String(t || ''); const low = t.toLowerCase(), hits = [], ko = c => c && /[가-힣]/.test(c);
   for (const [k, o, c] of D.names || []) { if (c && !String(city || '').includes(c) || low.includes(o.toLowerCase())) continue;
     for (let i = t.indexOf(k); i >= 0; i = t.indexOf(k, i + 1)) { let e = i + k.length; const js = JOSA.exec(t.slice(e)); if (js) e += js[0].length;
