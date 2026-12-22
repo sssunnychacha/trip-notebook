@@ -1124,7 +1124,10 @@ async function ghPush() {  // 창고 읽기 → 맥(클로드)이 적은 지출�
       const gone = Object.assign({}, remote.gone || {}, S.gone), seen = new Set(), before = JSON.stringify([S.spend, S.gone]);
       S.spend = [...S.spend, ...(remote.spend || [])].filter(x => !gone[x.id] && !seen.has(x.id) && seen.add(x.id)).sort((a, b) => (a.at || 0) - (b.at || 0));
       S.gone = gone;
-      if (JSON.stringify([S.spend, S.gone]) !== before) { try { localStorage.setItem('wt-state', JSON.stringify(S)); } catch (x) {} render(); toast('맥에서 적은 지출을 합쳤어 ☁️'); }
+      // 맥(클로드)이 적은 메모: 한 번만 그날 메모 끝에 붙이고, 받은 id는 gone에 남겨 다시 안 붙게
+      for (const m of remote.addMemos || []) if (m && m.id && m.date && m.text && !S.gone[m.id]) {
+        const had = (S.memos[m.date] || '').trim(); S.memos[m.date] = had ? had + '\n\n' + m.text : m.text; S.gone[m.id] = 1; }
+      if (JSON.stringify([S.spend, S.gone]) !== before) { try { localStorage.setItem('wt-state', JSON.stringify(S)); } catch (x) {} render(); toast('맥에서 적은 기록을 합쳤어 ☁️'); }
     }
     const txt = bkText();
     if (!remote || sigOf(remote) !== sigOf(JSON.parse(txt))) {
