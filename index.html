@@ -31,6 +31,7 @@ h2{font-size:20px;margin:28px 0 10px}
 .k{font-size:14px;color:var(--sub);margin-bottom:2px;font-weight:600}
 .row{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .row:first-child{border-top:0}
+.fx{cursor:pointer;color:var(--blue);text-decoration:underline dotted;text-underline-offset:3px;-webkit-user-select:all;user-select:all}
 .ad{display:flex;align-items:center;justify-content:space-between;gap:8px}.ad .map{min-width:0}button.cp{flex:none;min-height:36px;padding:0 12px;font-size:13px;border:0;background:var(--fill,var(--tag));color:var(--ink)}
 .when{flex:none;width:3.7em;overflow-wrap:anywhere;font-weight:700;color:var(--blue);font-size:15px;padding-top:2px}
 .what{flex:1}
@@ -290,6 +291,17 @@ const addrQ = (a, extra) => /\d/.test(a) ? a : [extra, a].filter(Boolean).join('
 // 주소: 「 · 」로 나눠 곳마다 지도 링크 + 복사 단추(괄호 속 설명은 빼고 복사). 「도보 5분」 같은 설명은 글자로만
 const addrH = (a, city) => a ? a.split(' · ').map(p => { const t = p.replace(/\s*\([^()]*\)\s*$/, '').replace(/^KB:\s*/, '').trim() || p;
   return /도보 ?\d|^정류장/.test(p) ? `<div class="sub">${esc(p)}</div>` : `<div class="ad">${mapA(p, addrQ(t, city))}<button class="cp" data-copy="${esc(t)}" aria-label="${esc(t)} 복사">복사</button></div>`; }).join('') : '';
+// 지명에 원어 붙이기 + 외국어는 톡 누르면 그 부분만 복사
+const fxS = o => `<span class="fx" role="button" data-copy="${esc(o)}">${esc(o)}</span>`;
+const LATIN = /[A-ZÀ-ÖØ-Ý][A-Za-zÀ-ÖØ-öø-ÿŒœ\d'’.&-]*(?: (?:[A-Za-zÀ-ÖØ-öø-ÿŒœ&][A-Za-zÀ-ÖØ-öø-ÿŒœ\d'’.&-]*|\d+(?![\d:~.])))*/g;
+const latinH = t => { let o = '', i = 0; for (const m of t.matchAll(LATIN)) { const w = m[0]; if (w.length < 4 || !/[a-zà-öø-ÿ]{2}/.test(w)) continue; o += esc(t.slice(i, m.index)) + fxS(w); i = m.index + w.length; } return o + esc(t.slice(i)); };
+const nameH = (t, city) => { t = String(t || ''); const low = t.toLowerCase(), hits = [], ko = c => c && /[가-힣]/.test(c);
+  for (const [k, o, c] of D.names || []) { if (c && !String(city || '').includes(c) || low.includes(o.toLowerCase())) continue;
+    for (let i = t.indexOf(k); i >= 0; i = t.indexOf(k, i + 1)) { const e = i + k.length;
+      if (ko(t[i - 1]) || ko(t[e]) || t[i - 1] === '(' && t[e] === ')' || hits.some(h => i < h.e && e > h.i)) continue;
+      hits.push({i, e, o}); break; } }
+  let r = '', p = 0; const said = new Set(); for (const h of hits.sort((a, b) => a.i - b.i)) { if (said.has(h.o)) continue; said.add(h.o); r += latinH(t.slice(p, h.e)) + ' (' + fxS(h.o) + ')'; p = h.e; }
+  return r + latinH(t.slice(p)); };
 const codesH = cs => (cs || []).map(c => `<button class="code" data-copy="${esc(c)}" aria-label="예약번호 ${esc(c)} 복사">${esc(c)}</button>`).join('');
 const plH = ps => ps && ps.length ? `<p class="pl">${ps.map(([n, g]) => `<b>${esc(n)}</b> ${esc(g)}`).join(' · ')}</p>` : '';
 const goH = (ls, cs) => (ls || []).map(([n, u]) => `<a class="golink" href="${esc(u)}" target="_blank" rel="noopener"${cs && cs[0] ? ` data-code="${esc(cs[0])}"` : ''}>${esc(n)}</a>`).join('');
@@ -352,7 +364,7 @@ const bookH = (docs, links, codes) => ((docs || []).length || (links || []).leng
 const detailRows = date => D.detail.filter(x => x.date === date).map(x => {
   const n = [x.note, x.book && '예약: ' + x.book, x.memo].filter(Boolean).join('\n');
   return `<div class="row"><div class="when">${esc(x.when).replace(/~/g, "~<wbr>")}</div><div class="what">
-  <div>${esc(x.what)}</div>${addrH(x.addr, x.city)}
+  <div>${nameH(x.what, x.city)}</div>${addrH(x.addr, x.city)}
   ${n.length > 50 ? more(noteTxt([n])) : noteTxt([n])}${x.state ? `<div>${stateP(x.state)}</div>` : ''}</div></div>`; }).join('');
 
 function passH(m, t) {  // 오늘 화면 맨 위 탑승권 줄 (다음 이동 한 줄 요약)
@@ -448,7 +460,7 @@ function vToday() {
   ${day ? fixedCard(day.date, (before ? '출국일 ' + md(day.date) : '오늘') + ' 정해진 시간') : ''}
   ${day ? `<div class="card tagcard"><div class="k">${before ? '첫날 미리보기 · ' + md(day.date) : '오늘 일정'}</div>
     <div style="font-weight:700;font-size:19px;letter-spacing:-.02em">${esc(day.city)}</div>${plH(day.places)}
-    <div style="margin-top:6px">${esc(day.plan)}</div><div class="note">${esc(day.note)}</div>
+    <div style="margin-top:6px">${nameH(day.plan, day.city)}</div><div class="note">${esc(day.note)}</div>
     <div style="margin-top:8px">${detailRows(day.date)}</div>${memoBox(day.date)}</div>` : ''}
   ${day ? todoCard(day.date, (before ? '첫날' : '오늘') + ' 챙길 것') : ''}
   ${(() => { const nx = D.days[D.days.findIndex(y => y.date === (day ? day.date : '')) + 1];
