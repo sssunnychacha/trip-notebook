@@ -162,6 +162,11 @@ a.map{color:var(--ink);font-weight:500}a.map::before,.mapbtn::before{background:
 .golink.doc{color:var(--ink);background:var(--fill)}
 .pill{background:var(--fill);color:var(--sub)}
 details.more>summary{color:var(--sub)}
+.pl span{display:block}.pl span+span{margin-top:2px}
+.facts{display:grid;grid-template-columns:max-content 1fr;gap:7px 14px;margin:10px 0 0;font-size:14px;line-height:1.4}.facts dt{color:var(--sub)}.facts dd{margin:0;white-space:pre-line;color:var(--ink);font-weight:500;overflow-wrap:anywhere}
+.nos .code{font-size:12px;padding:5px 8px;margin:4px 6px 0 0;color:var(--sub);font-weight:500}
+.gh{font-size:12px;font-weight:600;color:var(--sub);margin:14px 0 2px}
+.nl{list-style:none;margin:4px 0 0;padding:0;font-size:14px;line-height:1.45;color:var(--ink)}.nl li{position:relative;padding:3px 0 3px 13px;overflow-wrap:anywhere}.nl li::before{content:"";position:absolute;left:2px;top:11px;width:4px;height:4px;border-radius:50%;background:var(--blue);opacity:.55}
 .month{color:var(--ink)}
 .tt .arr{color:var(--dim)}.tt small{color:var(--sub)}
 .chips button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:var(--bg);font-weight:700}
@@ -304,7 +309,7 @@ const nameH = (t, city) => { t = String(t || ''); const low = t.toLowerCase(), h
   let r = '', p = 0; const said = new Set(); for (const h of hits.sort((a, b) => a.i - b.i)) { if (said.has(h.o)) continue; said.add(h.o); r += latinH(t.slice(p, h.e)) + ' (' + fxS(h.o) + ')'; p = h.e; }
   return r + latinH(t.slice(p)); };
 const codesH = cs => (cs || []).map(c => `<button class="code" data-copy="${esc(c)}" aria-label="예약번호 ${esc(c)} 복사">${esc(c)}</button>`).join('');
-const plH = ps => ps && ps.length ? `<p class="pl">${ps.map(([n, g]) => `<b>${esc(n)}</b> ${esc(g)}`).join(' · ')}</p>` : '';
+const plH = ps => ps && ps.length ? `<p class="pl">${ps.map(([n, g]) => `<span><b>${esc(n)}</b> ${esc(g)}</span>`).join('')}</p>` : '';
 const goH = (ls, cs) => (ls || []).map(([n, u]) => `<a class="golink" href="${esc(u)}" target="_blank" rel="noopener"${cs && cs[0] ? ` data-code="${esc(cs[0])}"` : ''}>${esc(n)}</a>`).join('');
 const docH = ds => (ds || []).map(([n, ps]) => `<button class="golink doc" data-doc="${esc(ps.join('|'))}" data-title="${esc(n)}">${esc(n)}</button>`).join('');
 const stateP = s => s ? `<span class="pill${/필요|보류|미정|확인/.test(s) ? ' warn' : ''}">${esc(s)}</span>` : '';
@@ -359,9 +364,49 @@ function status(t) { const el = $('#save'); if (!el) return; t = t || (ref ? '�
 const memoBox = date => `<div class="k" style="margin-top:12px">메모 · ${md(date)}</div><textarea data-memo="${esc(date)}" placeholder="이 날 메모">${esc(S.memos[date] || '')}</textarea>`;
 // 긴 글은 「더보기」로 접기
 const more = (inner, label = '더보기') => inner && inner.replace(/<[^>]+>/g, '').trim() ? `<details class="more"><summary>${label}</summary><div>${inner}</div></details>` : '';
-const noteTxt = arr => { const t = arr.filter(Boolean).join('\n'); return t ? `<div class="note">${esc(t)}</div>` : ''; };
+// 줄글 정리(12/24): 「 · 」와 줄바꿈에서 끊어 한 줄에 하나씩. 괄호 안의 · 는 안 끊음
+const splitN = t => { const o = []; let d = 0, c = '';
+  for (const h of String(t || '').replace(/\s+·\s+/g, '\u0001')) {
+    if (h === '\n' || (h === '\u0001' && !d)) { o.push(c); c = ''; d = 0; continue; }
+    if ('(（'.includes(h)) d++; else if (')）'.includes(h)) d = Math.max(0, d - 1);
+    c += h === '\u0001' ? ' · ' : h; }
+  o.push(c); return o.map(x => x.trim()).filter(Boolean); };
+const listH = a => a.length > 1 ? `<ul class="nl">${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : a.length ? `<div class="note">${esc(a[0])}</div>` : '';
+const noteTxt = arr => listH(arr.filter(Boolean).flatMap(splitN));
+// 숙소·이동 「더보기」: 위는 이름표가 붙은 표, 아래는 갈래별 목록. 카드에 이미 보이는 것(예약번호·체크인·같은 금액)은 뺌
+function factsH(rows, note, {codes = [], amt = 0, checkin = '', via = ''} = {}) {
+  const bare = x => String(x || '').replace(/[\s·#/()|,.\-]/g, '');
+  const cut = x => { codes.forEach(c => x = x.split(c).join('')); return x; };
+  const names = [...new Set((cut(via) + ' Airbnb Agoda 에어비앤비 아고다').split(/[\s#/·]+/))].filter(x => x.length > 1);
+  const PR = {HIGH: '높음', MEDIUM: '보통', LOW: '낮음'};
+  rows = rows.map(([k, v]) => [k, String(v || '').replace(/(\d{4}-\d{2}-\d{2}) 00:00:00/g, (_, d) => md(d)).replace(/\b(HIGH|MEDIUM|LOW)\b/g, x => PR[x])]);
+  const R = rows.filter(r => r[1] && !/^[\s—–-]+$/.test(r[1]) && !(r[0] === '방' && bare(r[1]) === bare(cut(via)))).map(r => [r[0], r[0] === '예약처' ? cut(r[1]).replace(/PNR\s*(?=\))/g, '').replace(/\(\s*\)/g, '').replace(/\s*#\s*/g, ' ').replace(/[\s/·]+$/, '').replace(/\s+/g, ' ').trim() || r[1] : r[1]]);
+  const top = rows.filter(r => /주소|방/.test(r[0]) && r[1]).map(r => bare(r[1]));
+  const g = {'가는 길': [], '짐': [], '알아둘 것': []};
+  for (const x of splitN(note)) {
+    const has = codes.some(c => x.includes(c)); let left = cut(x);
+    names.forEach(w => left = left.split(w).join(''));
+    if ((has || names.some(w => x.includes(w))) && bare(left).length < 3) continue;
+    if (top.some(t => t.includes(bare(x)))) continue;
+    const no = /^예약번호\s*(\S+)$/.exec(x); if (no) { R.push(['예약번호', no[1]]); continue; }
+    const ci = /^체크인\s*(.*)$/.exec(x), co = /^체크아웃\s*(\d.*)$/.exec(x), ac = /^에어비앤비 계정\s*(.*)$/.exec(x);
+    if (ci && bare(ci[1]) === bare(checkin)) continue;
+    if (co) { R.push(['체크아웃', co[1]]); continue; }
+    if (ac) { R.push(['계정', ac[1]]); continue; }
+    const pr = amt && x.length < 60 && x.includes(won(amt).slice(0, -1)) && R.find(r => /결제|예산/.test(r[0]));
+    if (pr) { if (/[€$£]|USD|유로|페소|헤알|수수료/.test(x)) { pr[1] = x; if (pr[0] === '예산') pr[0] = '가격'; } continue; }
+    if (/취소|환불/.test(x) && x.length < 40) { R.push(['취소', x]); continue; }
+    g[/도보|역\(|지하철|트램|호선|공항버스|경비실/.test(x) ? '가는 길' : /짐|위탁|수하물|캐리어|배낭|kg/.test(x) ? '짐' : '알아둘 것'].push(x);
+  }
+  const seen = []; R.forEach(([k, v]) => { const o = seen.find(r => r[0] === k); if (!o) seen.push([k, v]); else if (!o[1].includes(v)) o[1] = v.includes(o[1]) ? v : o[1] + '\n' + v; });
+  const nos = seen.filter(r => r[0] === '예약번호').flatMap(r => r[1].split('\n')); if (nos.length) seen.splice(seen.findIndex(r => r[0] === '예약번호'), 1);
+  const all = [...new Set([...codes, ...nos])];
+  return (seen.length ? `<dl class="facts">${seen.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : '')
+    + Object.entries(g).filter(e => e[1].length).map(([k, a]) => `<div class="gh">${k}</div><ul class="nl">${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`).join('')
+    + (all.length ? `<div class="gh">예약번호 (누르면 복사)</div><div class="nos">${codesH(all)}</div>` : '');
+}
 const mapBtn = (label, q) => `<a class="mapbtn" href="${esc(mapUrl(q))}" target="_blank" rel="noopener">${esc(label)}</a>`;
-const bookH = (docs, links, codes) => ((docs || []).length || (links || []).length ? `<div>${docH(docs)}${goH(links, codes)}</div>` : '') + ((codes || []).length ? `<div>${codesH(codes)}</div>` : '');
+const bookH = (docs, links, codes) => ((docs || []).length || (links || []).length ? `<div>${docH(docs)}${goH(links, codes)}</div>` : '');   // 예약번호는 카드에 안 띄우고 더보기 맨 아래에만(12/24)
 const detailRows = date => D.detail.filter(x => x.date === date).map(x => {
   const n = [x.note, x.book && '예약: ' + x.book, x.memo].filter(Boolean).join('\n');
   return `<div class="row"><div class="when">${esc(x.when).replace(/~/g, "~<wbr>")}</div><div class="what">
@@ -387,7 +432,7 @@ function moveCard(m, cls = '') {
   <div class="route">${esc(m.from_)} → ${esc(m.to)}</div>
   <div class="btns">${mapBtn('출발 · ' + (a || m.from_), a ? a + ' ' + m.from_ : m.from_)}${mapBtn('도착 · ' + (b || m.to), b ? b + ' ' + m.to : m.to)}</div>
   ${bookH(m.docs, m.links, m.codes)}${m.state ? `<div style="margin-top:8px">${stateP(m.state)}</div>` : ''}
-  ${more(plH(m.places) + noteTxt([m.via && '예약처 ' + m.via, m.cost && '예산 ' + won(m.cost), m.note, fl]))}</div>`;
+  ${more(plH(m.places) + factsH([['예약처', m.via], ['예산', m.cost && won(m.cost)]], [m.note, fl].filter(Boolean).join('\n'), {codes: m.codes, amt: m.cost, via: m.via}))}</div>`;
 }
 function stayCard(s, cls = '') {
   const q = s.addr ? addrQ(s.addr, s.name || s.city) : [s.name, s.city].filter(Boolean).join(' ');
@@ -396,7 +441,7 @@ function stayCard(s, cls = '') {
   ${s.checkin ? `<div class="ci">체크인 <b>${esc(s.checkin)}</b></div>` : ''}
   <div class="btns">${mapBtn(s.addr ? '숙소 지도' : s.name ? '지도에서 숙소 찾기' : s.city.replace(/\(.*?\)/g, '').trim() + ' 지도', q)}</div>
   ${bookH(s.docs, s.links, s.codes)}${s.book || s.pay ? `<div style="margin-top:8px">${stateP(s.book)} ${stateP(s.pay)}</div>` : ''}
-  ${more(plH(s.places) + noteTxt([s.addr && '주소 ' + s.addr, s.room && '방 ' + s.room, s.via && '예약처 ' + s.via, s.paid && '결제 ' + won(s.paid), s.note])
+  ${more(plH(s.places) + factsH([['주소', s.addr], ['방', s.room], ['예약처', s.via], ['결제', s.paid && won(s.paid)]], s.note, {codes: s.codes, amt: s.paid, checkin: s.checkin, via: s.via})
     + (s.link ? `<a class="map" href="${esc(s.link)}" target="_blank" rel="noopener">예약 페이지</a>` : ''))}</div>`;
 }
 
@@ -407,9 +452,9 @@ const NOFIX = /식사|빵|휴식/, SOFT = /커피|카페|산책/, FIXKW = /픽�
 function fixedTimes(date) {
   const it = [], add = (t, tx, sub, o = {}) => it.push(Object.assign({t, tx, sub}, o));
   for (const m of D.moves) {
-    const tm = TM.exec(m.time || ''), em = (m.mode || '').split(' ')[0].replace(/^-$/, '🧭').replace(/^-$/, '🧭'), code = (m.codes || []).join(' · ');
+    const tm = TM.exec(m.time || ''), em = (m.mode || '').split(' ')[0].replace(/^-$/, '🧭').replace(/^-$/, '🧭');
     if (m.date === date) {
-      if (tm) add(tm[1], `${em} ${m.from_} 출발 → ${m.to}`, [m.op, code].filter(Boolean).join(' · '), {kind: 'mv'});
+      if (tm) add(tm[1], `${em} ${m.from_} 출발 → ${m.to}`, m.op || '', {kind: 'mv'});
       else if (!D.detail.some(x => x.date === date && HM.test(x.what || ''))) add('', `${em} ${m.from_} → ${m.to}`, '출발 시각 아직 없음', {warn: 1, kind: 'mv'});   // 상세에 시각이 있으면 그걸로 대신
     }
     if (tm && (m.adate || m.date) === date) add(tm[3], `${m.to} 도착`, m.adate && m.adate !== m.date ? md(m.date) + ' 출발 · ' + (m.op || '') : '', {kind: 'mv'});
@@ -461,7 +506,7 @@ function vToday() {
   ${day ? fixedCard(day.date, (before ? '출국일 ' + md(day.date) : '오늘') + ' 정해진 시간') : ''}
   ${day ? `<div class="card tagcard"><div class="k">${before ? '첫날 미리보기 · ' + md(day.date) : '오늘 일정'}</div>
     <div style="font-weight:700;font-size:19px;letter-spacing:-.02em">${esc(day.city)}</div>${plH(day.places)}
-    <div style="margin-top:6px">${nameH(day.plan, day.city)}</div><div class="note">${esc(day.note)}</div>
+    <div style="margin-top:6px">${nameH(day.plan, day.city)}</div>${noteTxt([day.note])}
     <div style="margin-top:8px">${detailRows(day.date)}</div>${memoBox(day.date)}</div>` : ''}
   ${day ? todoCard(day.date, (before ? '첫날' : '오늘') + ' 챙길 것') : ''}
   ${(() => { const nx = D.days[D.days.findIndex(y => y.date === (day ? day.date : '')) + 1];
@@ -531,7 +576,7 @@ function checkRow(c) {
   return `<div class="card"><div class="k">${md(c.date)} · ${esc(c.kind)}</div>
   <div class="nm" style="font-size:18px">${esc(c.item)}</div>${c.city ? `<div class="sub">${esc(c.city)}</div>` : ''}
   ${bookH(c.docs, c.links, c.codes)}${c.state ? `<div style="margin-top:8px">${stateP(c.state)}</div>` : ''}
-  ${more(noteTxt([c.prio && '우선순위 ' + c.prio, c.via && '예약처 ' + c.via, c.note, c.when && '살 때: ' + c.when, c.how]))}</div>`;
+  ${more(factsH([['우선순위', c.prio], ['예약처', c.via], ['살 때', c.when], ['방법', c.how]], c.note, {codes: c.codes, via: c.via}))}</div>`;
 }
 function vTodo() {
   const g = {need: [], done: [], out: []};
