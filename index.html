@@ -739,7 +739,7 @@ function vMoney() {
   <h2>다른 날 보기·적기</h2><div class="tools"><input type="date" id="pick" value="${esc(t)}" style="flex:1" aria-label="날짜 고르기">
   ${viewDate ? '<button id="reset-day">진짜 오늘로</button>' : ''}</div>
 
-  <details><summary><h2 style="margin:0">음식 메모</h2></summary><div class="card">${D.foodnotes.map(n => `<p style="margin:6px 0">${esc(n)}</p>`).join('')}</div></details>
+  <details><summary><h2 style="margin:0">음식 메모</h2></summary><div class="card">${D.foodnotes.map(n => { const k = n.indexOf(': '); return (k > 0 ? `<div class="gh">${esc(n.slice(0, k))}</div>` : '') + listH(splitN(k > 0 ? n.slice(k + 2) : n)); }).join('')}</div></details>
   <details><summary><h2 style="margin:0">나라별 하루 예산</h2></summary><div class="card"><table class="bt">
     <tr><th>나라</th><th class="num">밥값</th><th class="num">들고 다닐 돈</th></tr>
     ${D.budget.map(r => `<tr${b === r ? ' style="font-weight:700"' : ''}><td>${esc(r.name)}</td><td class="num">${won(r.food)}</td><td class="num">${won(r.carry)}</td></tr>`).join('')}
