@@ -165,6 +165,7 @@ details.more>summary{color:var(--sub)}
 .pl span{display:block}.pl span+span{margin-top:2px}
 .facts{display:grid;grid-template-columns:max-content 1fr;gap:7px 14px;margin:10px 0 0;font-size:14px;line-height:1.4}.facts dt{color:var(--sub)}.facts dd{margin:0;white-space:pre-line;color:var(--ink);font-weight:500;overflow-wrap:anywhere}
 .nos .code{font-size:12px;padding:5px 8px;margin:4px 6px 0 0;color:var(--sub);font-weight:500}
+.bag summary{display:flex;align-items:center;gap:8px;cursor:pointer}.bagi{font-size:20px}.bagc{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.bagc span{font-size:14px;line-height:1.35;padding:5px 10px;border-radius:10px;background:rgba(127,127,127,.12);overflow-wrap:anywhere}.bagr{display:flex;flex-direction:column;gap:3px}
 .gh{font-size:12px;font-weight:600;color:var(--sub);margin:14px 0 2px}
 .nl{list-style:none;margin:4px 0 0;padding:0;font-size:14px;line-height:1.45;color:var(--ink)}.nl li{position:relative;padding:3px 0 3px 13px;overflow-wrap:anywhere}.nl li::before{content:"";position:absolute;left:2px;top:11px;width:4px;height:4px;border-radius:50%;background:var(--blue);opacity:.55}
 .month{color:var(--ink)}
@@ -591,11 +592,26 @@ function vTodo() {
 let packLeft = false;
 const pkOpen = new Set();  // 설명 펼친 짐 (화면 다시 그려도 유지)
 const pkNote = p => esc([p.where, p.state, p.buy && p.buy !== '-' ? p.buy : '', p.camino && '카미노: ' + p.camino].filter(Boolean).join(' · ')) + (p.memo ? '\n' + esc(p.memo) : '');
+let bagQ = '', pkList = false;
+document.addEventListener('toggle', e => { if (e.target.id === 'pklist') pkList = e.target.open; }, true);  // 체크해도 펼친 채로
+function bagH(raw) {  // 가방 지도: 검색어가 있으면 찾은 물건만, 없으면 가방별 주머니
+  const B = D.bags; if (!B) return '';
+  const q = raw.replace(/\s/g, '').toLowerCase(), hit = x => x.replace(/\s/g, '').toLowerCase().includes(q);
+  if (q) { const r = B.bags.flatMap(b => b.pockets.flatMap(p => p.items.filter(i => hit(i) || hit(p.name)).map(i => [i, b, p])));
+    return r.length ? r.map(([i, b, p]) => `<div class="card bagr"><b>${esc(i)}</b><span class="sub">${b.icon} ${esc(b.name)} → ${esc(p.name)}</span></div>`).join('')
+      : `<div class="card"><p class="sub" style="margin:0">"${esc(raw)}" 없음. 다른 말로 찾아봐</p></div>`; }
+  const fold = (t, inner) => `<details class="card bag"><summary>${t}</summary>${inner}</details>`;
+  return B.bags.map(b => fold(`<span class="bagi">${b.icon}</span><b>${esc(b.name)}</b> <span class="sub">${b.pockets.reduce((n, p) => n + p.items.length, 0)}개</span>`,
+      `${b.memo ? `<p class="sub">${esc(b.memo)}</p>` : ''}${b.pockets.map(p => `<div class="gh">${esc(p.name)}</div><div class="bagc">${p.items.map(i => `<span>${esc(i)}</span>`).join('')}</div>`).join('')}`)).join('')
+    + fold('<span class="bagi">✈️</span><b>비행기 전날 옮길 것</b>', listH(B.fly)) + fold('<span class="bagi">🚪</span><b>숙소 나갈 때 볼 것</b>', listH(B.leave));
+}
 function vPack() {
   const P = D.pack.filter(p => p.state !== '제외'), n = P.filter(p => S.checks[p.id]).length;
   const cats = [...new Set(P.map(p => p.cat))];
   const kg = Math.round(P.reduce((s, p) => s + (p.g || 0), 0) / 100) / 10;
-  return `<h1>짐 체크</h1><div class="card"><div class="k">챙긴 것</div><div class="big">${n} / ${P.length}</div>
+  return `${D.bags ? `<h1>가방 지도</h1><div class="tools"><input id="bagq" type="search" placeholder="어디 뒀지? (자석, 여권…)" value="${esc(bagQ)}" style="flex:1" aria-label="물건 찾기"></div>
+  <div id="bagh">${bagH(bagQ)}</div><p class="sub">${md(D.bags.updated)} 정리</p>` : ''}
+  <details id="pklist"${pkList ? ' open' : ''}><summary><h2 style="margin:0">짐 체크리스트 ${n} / ${P.length}</h2></summary><div class="card"><div class="k">챙긴 것</div><div class="big">${n} / ${P.length}</div>
   <div class="bar" style="margin-top:8px"><i style="width:${P.length ? n / P.length * 100 : 0}%"></i></div>
   <p class="sub">전체 추정 ${kg}kg · 무게·상태는 짐리스트에서</p></div>
   <div class="tools"><button id="left">${packLeft ? '전부 보기' : '안 챙긴 것만'}</button><button id="clear">체크 전부 지우기</button></div>
@@ -604,7 +620,7 @@ function vPack() {
     return items.length ? `<h2>${esc(c)}</h2>${items.map(p => `<label class="ck${S.checks[p.id] ? ' done' : ''}${pkOpen.has(p.id) ? ' open' : ''}">
     <input type="checkbox" data-ck="${esc(p.id)}"${S.checks[p.id] ? ' checked' : ''}>
     <span><span class="nm">${esc(p.item)}${p.qty && p.qty !== '1' ? ' ×' + esc(p.qty) : ''}</span>${pkNote(p) ? `<span class="note pknote">${pkNote(p)}</span>` : ''}</span>
-    ${pkNote(p) ? `<button class="pkx" data-pkx="${esc(p.id)}" aria-label="설명 보기" aria-expanded="${pkOpen.has(p.id)}">⌄</button>` : ''}</label>`).join('')}` : ''; }).join('')}`;
+    ${pkNote(p) ? `<button class="pkx" data-pkx="${esc(p.id)}" aria-label="설명 보기" aria-expanded="${pkOpen.has(p.id)}">⌄</button>` : ''}</label>`).join('')}` : ''; }).join('')}</details>`;
 }
 
 // ---------- 돈: 하루예산 + 지출 기록 ----------
@@ -1274,6 +1290,7 @@ document.addEventListener('input', e => {
   if (k !== undefined) { const v = e.target.value.trim(); if (v) S.memos[k] = e.target.value; else delete S.memos[k]; save(); }
   if (e.target.id === 'm-amt') liveKrw();
   if (e.target.id === 'es-q') { esQ = e.target.value; const h = $('#es-hits'); if (h) { h.innerHTML = hitsEs(esQ); h.hidden = !esQ.trim(); } }
+  if (e.target.id === 'bagq') { bagQ = e.target.value; const h = $('#bagh'); if (h) h.innerHTML = bagH(bagQ); }
   if (e.target.id === 'q') { dayQ = e.target.value; const h = $('#hits'); if (h) h.innerHTML = hitsH(dayQ); }
 });
 
