@@ -705,7 +705,7 @@ function vMoney() {
   const diff = planDays(logDays) - sumDays(logDays);
   const sd = s => `${+s.slice(5, 7)}/${+s.slice(8)}`;
   const pace = !logDays.length ? '' : diff === 0 ? '어제까지 딱 계획대로 썼어' : `어제까지 계획보다 ${won(Math.abs(diff))} ${diff > 0 ? '아꼈어 👍' : '더 썼어'}`;
-  const miss = !noLog.length ? '' : `${noLog.slice(-3).map(y => sd(y.date)).join(', ')}${noLog.length > 3 ? ` 등 ${noLog.length}일은` : '은'} 안 적어서 계산에서 뺐어`;
+  const miss = !noLog.length ? '' : `${noLog.slice(-3).map(y => sd(y.date)).join(', ')}${noLog.length > 3 ? ` 등 ${noLog.length}일은` : '은'} 안 적어서 계산에서 뺐어 · 안 쓴 날이면 그날 골라서 0 적어 줘`;
   // 자세히 보기: 나라별(적은 날만) · 큰 돈 · 전부 합계
   const upto = D.days.filter(y => y.date <= t && y.bud != null && hasLog(y)), byCty = {};
   upto.forEach(y => { (byCty[y.bud] = byCty[y.bud] || []).push(y); });
@@ -730,7 +730,7 @@ function vMoney() {
   ${moneyAll()}
   <h2>쓴 돈 적기</h2><div class="card">
   <div class="rc"><label>📸 영수증 찍기<input type="file" id="m-rcpt" accept="image/*" capture="environment"></label><button id="m-paste">📋 글자 붙여넣기</button></div><div id="m-ocr"></div>
-  <div class="tools" style="margin-top:0"><input class="amt" id="m-amt" inputmode="decimal" placeholder="얼마" aria-label="금액">
+  <div class="tools" style="margin-top:0"><input class="amt" id="m-amt" inputmode="decimal" placeholder="얼마 (안 쓴 날은 0)" aria-label="금액">
   <select id="m-cur" aria-label="통화">${curs.map(c => `<option value="${c}"${c === cur ? ' selected' : ''}>${esc(CURN[c] || c)}</option>`).join('')}</select></div>
   <div class="sub" id="m-krw">${cur === 'KRW' ? '' : esc(rateTxt(cur)) + ' 어림'}</div>
   <div class="chips" role="group" aria-label="어디에 썼는지">${CATS.map(([k, n]) => `<button data-cat="${k}" aria-pressed="${k === cat}">${n}</button>`).join('')}</div>
@@ -813,10 +813,10 @@ async function rcPhoto(file) {
 }
 function addSpend() {
   const a = parseFloat(($('#m-amt').value || '').replace(/,/g, '')), c = $('#m-cur').value;
-  if (!(a > 0)) { toast('금액을 넣어 줘'); $('#m-amt').focus(); return; }
+  if (!(a >= 0)) { toast('금액을 넣어 줘 · 안 쓴 날은 0'); $('#m-amt').focus(); return; }
   const at = Date.now(), e = {id: at.toString(36) + Math.random().toString(36).slice(2, 6), date: today(), at,
-    cat: mCat || guessCat(), amt: a, cur: c, krw: Math.round(a * rate(c)), memo: $('#m-memo').value.trim()};
-  S.spend.push(e); mCur = c; mCat = null; save(); render(); toast(`적음 · ${CATN[e.cat]} ${won(e.krw)}`);
+    cat: mCat || (a ? guessCat() : 'misc'), amt: a, cur: c, krw: Math.round(a * rate(c)), memo: $('#m-memo').value.trim() || (a ? '' : '안 쓴 날')};
+  S.spend.push(e); mCur = c; mCat = null; save(); render(); toast(a ? `적음 · ${CATN[e.cat]} ${won(e.krw)}` : `${md(e.date)} 0원으로 적었어`);
 }
 
 // ---------- 말 (스페인어 공부) — 내용은 D.es (문서/스페인어_카드.txt), 진도는 이 폰 localStorage 'wt-es' ----------
