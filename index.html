@@ -889,6 +889,30 @@ function nextNew(n) {
   }
   return out;
 }
+// 새 카드는 장수로 자르지 않고 묶음째(12/27 요청): 8장까지는 레슨 통째로, 그보다 크면 반으로(숫자 11~15 / 16~20)
+const ES_CUT = {n1: 6, n9: 7};
+function bundles(l) {
+  const cs = l.cards.map(c => eIx().m[c.id]).filter(c => !isPlace(c)), k = ES_CUT[l.id] || Math.ceil(cs.length / 2);
+  return cs.length <= 8 ? [cs] : [cs.slice(0, k), cs.slice(k)];
+}
+function nextBundle() {
+  const out = [], skip = new Set(), lim = addD(today(), 3);
+  for (const l of D.es) {
+    if (l.g === 'note') continue;
+    const od = openDate(l); if (od && od > lim) continue;
+    for (const b of bundles(l)) {
+      const left = b.filter(c => !E.cards[c.id]); if (!left.length) continue;
+      if (left.length < b.length && !out.length) return {cs: left, mid: true};   // 하다 만 묶음부터 끝내기
+      out.push(...left); if (out.length >= 3) return {cs: out, mid: false};
+    }
+  }
+  return {cs: out, mid: false};
+}
+function todayNew() {
+  const per = perDay(); if (!per) return [];
+  const b = nextBundle(), nw = (E.log[rToday()] || {}).nw || 0;
+  return !b.mid && nw >= Math.max(3, per - 2) ? [] : b.cs;
+}
 function dueIds() {
   const t = rToday(), m = eIx().m;
   return Object.entries(E.cards).filter(([id, s]) => s.due <= t && m[id] && !isPlace(m[id]))
@@ -1058,14 +1082,14 @@ function vEs() {
   if (ES_S && ES_S.mode === 'sess') return sessH();
   if (ES_S && ES_S.mode === 'game') return gameH();
   if (ES_S && ES_S.mode === 'lesson') return lessonH(eIx().L[ES_S.l]);
-  const ix = eIx(), t = today(), learned = Object.keys(E.cards).filter(id => ix.m[id] && !isPlace(ix.m[id])).length;
+  const ix = eIx(), t = today(), learned = Object.keys(E.cards).filter(id => ix.m[id]).length;
   const due = dueIds().length, per = perDay(), done = (E.log[rToday()] || {}).nw || 0, more = nextNew(1).length;
-  const nNew = Math.min(Math.max(per - done, 0), nextNew(Math.max(per - done, 0)).length), ltDone = E.ltDay === rToday() || E.lt >= 90;
+  const tn = todayNew(), nNew = tn.length, tnT = [...new Set(tn.map(c => c.l.t))].join(' + '), ltDone = E.ltDay === rToday() || E.lt >= 90;
   const LTU = 'https://www.languagetransfer.org/complete-spanish';
   const steps = [['복습', due ? `${Math.min(due, ES_CAP)}장` : '', !due], ['새 카드', nNew ? `${nNew}장` : '', !nNew], ['강의', ltDone ? '' : `${E.lt + 1}강`, ltDone]];
   const cur = steps.findIndex(x => !x[2]);   // 지금 할 것 하나만 크게
   const big = cur === 0 ? `<button class="esbtn pri es-go" data-es="review">복습 ${Math.min(due, ES_CAP)}장 시작</button><p class="sub">뜻을 떠올려 보고 알았어, 몰랐어만 누르면 돼</p>`
-    : cur === 1 ? `<button class="esbtn pri es-go" data-es="learn">새 카드 ${nNew}장 시작</button><p class="sub">듣고 따라 읽기. 외우려고 안 해도 돼</p>`
+    : cur === 1 ? `<button class="esbtn pri es-go" data-es="learn">새 카드 ${nNew}장 시작</button><p class="sub">${esc(tnT)}</p>`
     : cur === 2 ? `<a class="esbtn pri es-go" href="${LTU}" target="_blank" rel="noopener">🎧 ${E.lt + 1}강 들으러 가기</a><div class="btns"><button class="esbtn" data-es="lt:1">✓ 다 들었어</button><button class="esbtn" data-es="ltskip">오늘은 넘기기</button></div>`
     : `<p class="nm" style="margin:12px 0 4px">오늘 공부 끝! 🎉</p>${more ? '<button class="mini" data-es="learnMore">조금 더 배우기</button>' : ''}`;
   const studyBtns = `<ol class="es-steps">${steps.map((x, n) => `<li class="${x[2] ? 'done' : n === cur ? 'cur' : ''}"><span>${x[2] ? '✅' : n === cur ? '👉' : n + 1}</span>${x[0]}${x[1] ? ` <span class="sub">${x[1]}</span>` : ''}</li>`).join('')}</ol>${big}`;
@@ -1095,12 +1119,12 @@ function vEs() {
       return `<button class="hit es-lrow" data-es="lesson:${l.id}"><span>${esc(l.t)}</span><span class="sub">${n ? `${n}/${l.cards.length}` : od && od > t ? md(od) + '~' : `${l.cards.length}장`}</span>${n ? `<span class="bar"><i style="width:${n / l.cards.length * 100}%"></i></span>` : ''}</button>`; }).join('')}`;
   }).join('');
   const set = `<details class="more card" data-o="set" ${esO('set')}><summary>설정 · 듣기 확인</summary>
-    <div class="k">하루 새 카드</div><div class="chips">${['auto', '0', '3', '5', '8', '10'].map(v => `<button data-es="per:${v}" aria-pressed="${E.per === v}">${v === 'auto' ? `자동(지금 ${E.auto})` : v === '0' ? '복습만' : v + '장'}</button>`).join('')}</div>
+    <div class="k">하루 새 카드 (묶음은 안 끊고 끝까지)</div><div class="chips">${['auto', '0', '3', '5', '8', '10'].map(v => `<button data-es="per:${v}" aria-pressed="${E.per === v}">${v === 'auto' ? `자동(지금 ${E.auto})` : v === '0' ? '복습만' : v + '장'}</button>`).join('')}</div>
     <div class="k">정답 볼 때 자동으로 읽어 주기</div><div class="chips"><button data-es="say:1" aria-pressed="${!!E.say}">켜기</button><button data-es="say:0" aria-pressed="${!E.say}">끄기</button></div>
     <div class="tools"><button data-es="voice">🔊 듣기 시험</button><span class="sub" id="es-voice">${esVoice ? '스페인어 음성: ' + esc(esVoice.name) + ' (' + esc(esVoice.lang) + ')' : '스페인어 음성을 아직 못 찾았어 — 눌러서 시험해 봐'}</span></div>
     <p class="sub">소리가 안 나면: 아이폰 설정 → 손쉬운 사용 → 읽기 및 말하기 → 음성 → 스페인어(멕시코) 받기. 무음 모드면 소리가 안 날 수 있어.</p>
     <p class="sub">진도는 이 폰에만 저장돼. 「오늘」 탭 맨 아래 「기록 백업」에 같이 들어가.</p></details>`;
-  return `<h1>말</h1><p class="sub">스페인어 · 배운 카드 ${learned} / ${ix.all.filter(c => !isPlace(c)).length}</p>${top}${note}
+  return `<h1>말</h1><p class="sub">스페인어 · 배운 카드 ${learned} / ${ix.all.filter(c => !isPlace(c) || E.cards[c.id]).length}</p>${top}${note}
   <button class="esbtn es-game" data-es="game">🔢 숫자 게임</button>
   <h2>찾기 · 바로 보여주기</h2><input type="search" id="es-q" placeholder="예: 화장실, 버스, cuánto" value="${esc(esQ)}" autocomplete="off"><div id="es-hits" class="card" ${esQ ? '' : 'hidden'}>${hitsEs(esQ)}</div>
   <h2>더 보기</h2><details class="more card" data-o="les" ${esO('les')}><summary>📚 레슨 전체 보기</summary>${groups}</details>${lt}${dig}${set}`;
@@ -1114,8 +1138,9 @@ function showBig(c) {
 function startSess(steps) { esLast = Date.now(); ES_S = {mode: 'sess', steps, i: 0, flip: false, again: new Set(), res: {ok: 0, ng: 0, nw: 0}}; }
 function learnSteps(cards) {
   const steps = [], seen = new Set();
-  for (let i = 0; i < cards.length; i += 4) {   // 4장씩: 소개 → 바로 문제
-    const ch = cards.slice(i, i + 4);
+  const by = [];   // 묶음별로: 다 소개 → 바로 문제
+  cards.forEach(c => { const key = c.l.id + ':' + bundles(c.l).findIndex(b => b.includes(c)), g = by[by.length - 1]; if (g && g.key === key) g.cs.push(c); else by.push({key, cs: [c]}); });
+  for (const {cs: ch} of by) {
     ch.forEach(c => { if (c.l.rules.length && !E.rules[c.l.id] && !seen.has(c.l.id)) { seen.add(c.l.id); steps.push({t: 'rules', l: c.l}); } steps.push({t: 'intro', c}); });
     ch.forEach(c => steps.push({t: 'quiz', c, dir: 'f'}));
   }
@@ -1124,7 +1149,7 @@ function learnSteps(cards) {
 function esAct(a) {
   const [k, x, y] = a.split(':'), ix = eIx(), s = ES_S;
   if (k === 'home') { ES_S = null; eSave(); }
-  else if (k === 'learn' || k === 'learnMore') { const n = k === 'learn' ? Math.max(perDay() - ((E.log[rToday()] || {}).nw || 0), 1) : 4; const cs = nextNew(n); if (!cs.length) { toast('지금 배울 새 카드가 없어'); return; } startSess(learnSteps(cs)); }
+  else if (k === 'learn' || k === 'learnMore') { const cs = k === 'learn' ? todayNew() : nextBundle().cs; if (!cs.length) { toast('지금 배울 새 카드가 없어'); return; } startSess(learnSteps(cs)); }
   else if (k === 'review') { const ids = dueIds().slice(0, ES_CAP); if (!ids.length) { toast('오늘 복습은 다 했어'); return; } startSess(ids.map(id => ({t: 'quiz', c: ix.m[id], dir: dirFor(ix.m[id])}))); }
   else if (k === 'learnL') { startSess(learnSteps(ix.L[x].cards.map(c => ix.m[c.id]).filter(c => !E.cards[c.id] && !isPlace(c)))); }
   else if (k === 'revL') { startSess(ix.L[x].cards.map(c => ix.m[c.id]).filter(c => E.cards[c.id]).map(c => ({t: 'quiz', c, dir: dirFor(c)}))); }
