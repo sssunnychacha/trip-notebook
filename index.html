@@ -517,6 +517,7 @@ function vToday() {
   ${day ? todoCard(day.date, (before ? '첫날' : '오늘') + ' 챙길 것') : ''}
   ${(() => { const nx = D.days[D.days.findIndex(y => y.date === (day ? day.date : '')) + 1];
     return day && nx ? todoCard(nx.date, (before ? '다음 날 ' : '내일 ') + md(nx.date) + ' 미리 챙길 것') : ''; })()}
+  ${cheatLink(t)}
   ${todaySpendCard(t)}
   ${mv ? `<h2>${mv.date === t ? '오늘 이동' : '다음 이동'}</h2>${moveCard(mv, 'tagcard')}` : ''}
   ${st ? `<h2>${st.cin <= t && t < st.cout ? '오늘 숙소' : '다음 숙소'}</h2>${stayCard(st)}` : ''}
@@ -1260,7 +1261,18 @@ addEventListener('online', () => ghSoon(1000));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') ghSoon(1500); });
 setTimeout(() => ghSoon(1500), 0);
 
-const VIEWS = {today: vToday, days: vDays, moves: vMoves, stays: vStays, todo: vTodo, pack: vPack, money: vMoney, es: vEs};
+// ---------- 치트시트(도시별 오프라인 메모) — 내용은 전부 잠긴 data.json 안에 ----------
+function cheatLink(t) { const c = D.cheat; return c && t >= c.from && t <= c.to ? `<a class="card" href="#cheat" style="display:block;color:inherit;text-decoration:none"><b>📒 ${esc(c.title)}</b><div class="sub">${esc(c.sub)} · 인터넷 없어도 열려</div></a>` : ''; }
+function vCheat() {
+  const c = D.cheat, t = today(); if (!c) return '<h1>치트시트</h1><p class="sub">아직 내용이 없어.</p>';
+  let ix = c.cities.findIndex(x => t <= x.days[1]); if (ix < 0) ix = c.cities.length - 1;
+  return `<div class="k"><a href="#today">‹ 오늘로</a></div><h1>${esc(c.title)}</h1><p class="sub">${esc(c.sub)}<br>${esc(c.rate)}</p>
+  ${c.cities.map((x, i) => `<h2>${esc(x.name)} <span class="sub">${esc(x.when)}</span></h2>${x.secs.map((s, j) => { const n = s.rows.filter(r => r[2] === 'u').length;
+    return `<details${i === ix && !j ? ' open' : ''}><summary><b>${esc(s.t)}</b>${n ? ` <span class="pill warn">미확인 ${n}</span>` : ''}</summary><div class="card">${s.rows.map(([k, v, f, a]) =>
+      `<div style="padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere"><div class="k">${esc(k)}${f === 'u' ? ' <span class="pill warn">⚠️ 미확인</span>' : ''}</div><div>${f === 'u' || /원\(R\$/.test(v) ? esc(v) : latinH(v)}</div>${a ? `<div class="tools">${mapA('지도', a)}<button class="cp" data-copy="${esc(a)}">주소 복사</button></div>` : ''}</div>`).join('')}</div></details>`; }).join('')}`).join('')}`;
+}
+
+const VIEWS = {cheat: vCheat, today: vToday, days: vDays, moves: vMoves, stays: vStays, todo: vTodo, pack: vPack, money: vMoney, es: vEs};
 function cur() { const h = location.hash.slice(1); return VIEWS[h] ? h : 'today'; }
 function render() {
   if (!D) return;
